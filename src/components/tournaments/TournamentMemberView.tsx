@@ -282,6 +282,7 @@ export default function TournamentMemberView({
                                             <div className="w-full">
                                                 <TournamentRegButton
                                                     tournament={tournament}
+                                                    currentUserId={currentUserId}
                                                     isRegistered={effectiveIsRegistered || false}
                                                     canJoin={tournament.status !== 'FINISHED'}
                                                 />
@@ -301,6 +302,7 @@ export default function TournamentMemberView({
                                                 isManager={false}
                                                 maxParticipants={tournament.maxParticipants}
                                                 isEvent={tournament.type === 'EVENT'}
+                                                showGroupTabs={tournament.type === 'EVENT' && rounds.length > 1}
                                                 hideRoundTabs={true}
                                                 currentUserId={currentUserId}
                                                 centerId={centerId}
@@ -491,6 +493,7 @@ export default function TournamentMemberView({
                                             <div className="w-full">
                                                 <TournamentRegButton
                                                     tournament={tournament}
+                                                    currentUserId={currentUserId}
                                                     isRegistered={isRegistered || false}
                                                     canJoin={tournament.status !== 'FINISHED'}
                                                 />
@@ -508,6 +511,7 @@ export default function TournamentMemberView({
                                                 isManager={false}
                                                 maxParticipants={tournament.maxParticipants}
                                                 isEvent={tournament.type === 'EVENT'}
+                                                showGroupTabs={tournament.type === 'EVENT' && rounds.length > 1}
                                                 hideRoundTabs={true}
                                                 centerId={centerId}
                                                 currentUserId={currentUserId}

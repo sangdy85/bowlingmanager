@@ -413,7 +413,8 @@ export default async function TournamentDetailPage({ params, searchParams }: { p
                             </div>
                         </section>
 
-                        {/* 🏆 Leaderboard (Grand Finale) section moved UP for consistency */}
+                        {/* 🏆 Leaderboard (Grand Finale) section moved UP for consistency. Hidden when it has no links (e.g. an EVENT). */}
+                        {(safeTournament.type === 'LEAGUE' || ['WINNERS', 'CUMULATIVE'].includes(tournamentSettings.hasGrandFinale)) && (
                         <section className={`${styles.section} ${styles.leaderboardCard}`}>
                             <div className={styles.sectionHeader}>
                                 <div>
@@ -469,6 +470,7 @@ export default async function TournamentDetailPage({ params, searchParams }: { p
                                 )}
                             </div>
                         </section>
+                        )}
 
                         {safeTournament.type === 'LEAGUE' && isManager && (
                             <div className="space-y-4">
@@ -547,6 +549,7 @@ export default async function TournamentDetailPage({ params, searchParams }: { p
                                         <div className="w-full">
                                             <TournamentRegButton
                                                 tournament={safeTournament}
+                                                currentUserId={session?.user?.id}
                                                 isRegistered={isRegisteredInRound}
                                                 canJoin={safeTournament.status !== 'FINISHED'}
                                             />
@@ -564,6 +567,7 @@ export default async function TournamentDetailPage({ params, searchParams }: { p
                                             isManager={isManager}
                                             maxParticipants={safeTournament.maxParticipants}
                                             isEvent={safeTournament.type === 'EVENT'}
+                                            showGroupTabs={safeTournament.type === 'EVENT' && rounds.length > 1}
                                             hideRoundTabs={safeTournament.type === 'EVENT' || !isManager}
                                             currentUserId={session?.user?.id}
                                             centerId={centerId}
