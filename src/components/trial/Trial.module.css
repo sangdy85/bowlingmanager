@@ -1,0 +1,10 @@
+.form { display: grid; gap: .85rem; max-width: 42rem; margin-block: 1rem; }
+.form label { display: grid; gap: .35rem; min-width: 0; }
+.form .checkbox { display: flex; align-items: flex-start; gap: .6rem; }
+.checkbox input { margin-block-start: .25rem; flex: 0 0 auto; }
+.form button { justify-self: start; max-width: 100%; }
+.cards { display: grid; gap: .75rem; list-style: none; padding: 0; }
+.card { padding: 1rem; border: 1px solid var(--border-color, #d8dee8); border-radius: .75rem; min-width: 0; overflow-wrap: anywhere; }
+.card details { margin-block: .75rem; }
+.code { display: block; overflow-wrap: anywhere; user-select: all; }
+.pagination { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem; }

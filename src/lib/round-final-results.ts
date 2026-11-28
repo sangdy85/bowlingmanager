@@ -199,3 +199,82 @@ export function getRoundFinalResults(round: any) {
 
     return { sortedResults, settings, gameCount, isTeamEvent };
 }
+
+export type EventRankingPolicy = 'DEDUP_BEST' | 'DEDUP_IF_ALL_GROUPS' | 'TOP3_UNIQUE' | 'ALLOW_DUPLICATES';
+
+/** The group (조) rounds of an EVENT, each carrying the tournament fields the result rules read. */
+export function getEventGroupRounds(round: any): any[] {
+    if (round?.tournament?.type !== 'EVENT') return [];
+    return (round.tournament.rounds || []).filter((item: any) => item.participants).map((item: any) => ({
+        ...item,
+        tournament: { type: 'EVENT', settings: round.tournament.settings, maxParticipants: round.tournament.maxParticipants },
+    }));
+}
+
+const hasBowled = (row: any) => (row.scores || []).some((score: number) => score > 0);
+
+export function combineEventGroupResults(rounds: any[], policy: EventRankingPolicy, groupCount = rounds.length) {
+    const allEntries = rounds.flatMap((round) => {
+        // These rounds represent parallel groups, so previous-group winners
+        // must not receive sequential-round handicap adjustments.
+        const { sortedResults, isTeamEvent } = getRoundFinalResults({ ...round, prevRoundWinners: {} });
+        return sortedResults.map((result: any) => ({
+            ...result,
+            id: `${round.roundNumber}:${result.id}`,
+            sourceId: result.id,
+            groupNumber: round.roundNumber,
+            isTeam: isTeamEvent,
+        }));
+    });
+    const participantKey = (row: any) => row.registrationIds?.length
+        ? `team:${[...row.registrationIds].sort().join(',')}`
+        : `participant:${row.sourceId}`;
+    // A bowler listed in a group they did not bowl in would otherwise add an empty 0-point row
+    // next to their real one. Keep empty rows only for bowlers with no score anywhere yet.
+    const bowledKeys = new Set(allEntries.filter(hasBowled).map(participantKey));
+    const entries = allEntries.filter((row) => hasBowled(row) || !bowledKeys.has(participantKey(row)));
+    const compare = (left: any, right: any) => right.total - left.total ||
+        (right.total - (right.totalHandicap || 0)) - (left.total - (left.totalHandicap || 0)) ||
+        (left.hiLow || 0) - (right.hiLow || 0) || left.groupNumber - right.groupNumber;
+    const ordered = [...entries].sort(compare);
+
+    let sortedResults = ordered;
+    if (policy === 'DEDUP_BEST') {
+        const best = new Map<string, any>();
+        for (const row of ordered) {
+            const key = participantKey(row);
+            if (!best.has(key)) best.set(key, row);
+        }
+        sortedResults = [...best.values()].sort(compare);
+    } else if (policy === 'DEDUP_IF_ALL_GROUPS') {
+        const groupCounts = new Map<string, Set<number>>();
+        // Only groups actually bowled count: being listed in a group is not playing it.
+        for (const row of entries.filter(hasBowled)) {
+            const key = participantKey(row);
+            if (!groupCounts.has(key)) groupCounts.set(key, new Set());
+            groupCounts.get(key)!.add(row.groupNumber);
+        }
+        const bestAllGroups = new Set([...groupCounts].filter(([, groups]) => groups.size >= groupCount).map(([key]) => key));
+        const selected = new Set<string>();
+        sortedResults = ordered.filter((row) => {
+            const key = participantKey(row);
+            if (!bestAllGroups.has(key)) return true;
+            if (selected.has(key)) return false;
+            selected.add(key);
+            return true;
+        });
+    } else if (policy === 'TOP3_UNIQUE') {
+        const podium: any[] = [];
+        const podiumIds = new Set<string>();
+        for (const row of ordered) {
+            const key = participantKey(row);
+            if (podiumIds.has(key)) continue;
+            podium.push(row);
+            podiumIds.add(key);
+            if (podium.length === 3) break;
+        }
+        const podiumRows = new Set(podium.map((row) => row.id));
+        sortedResults = [...podium, ...ordered.filter((row) => !podiumRows.has(row.id))];
+    }
+    return { sortedResults, gameCount: rounds[0] ? getRoundFinalResults(rounds[0]).gameCount : 3, isTeamEvent: Boolean(entries[0]?.isTeam) };
+}

@@ -16,6 +16,7 @@ function loadTs(relative, overrides = {}, cache = new Map()) {
     const nativeRequire = createRequire(filename);
     const localRequire = id => {
         if (Object.hasOwn(overrides, id)) return overrides[id];
+        if (id === 'server-only') return {};
         if (id.startsWith('@/')) return loadTs(`src/${id.slice(2)}.ts`, overrides, cache);
         return nativeRequire(id);
     };

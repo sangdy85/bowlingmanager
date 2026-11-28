@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 import GrandFinaleLeaderboardView from "@/components/tournaments/GrandFinaleLeaderboardView";
+import ResultShareControl from "@/components/tournaments/ResultShareControl";
 import prisma from "@/lib/prisma";
 import { notFound } from "next/navigation";
 
@@ -18,7 +19,7 @@ export default async function GrandFinaleLeaderboardPage({ params }: { params: P
         }
     });
 
-    if (!tournamentData) notFound();
+    if (!tournamentData || tournamentData.centerId !== centerId) notFound();
 
     // 2. Fetch ALL Rounds to match RoundDetailPage logic
     const allRoundsRaw = await prisma.leagueRound.findMany({
@@ -61,6 +62,8 @@ export default async function GrandFinaleLeaderboardPage({ params }: { params: P
     };
 
     return (
+      <>
+        {hasGrandFinale === 'CUMULATIVE' && finishedRounds.length > 0 && <ResultShareControl target={{kind: 'finale', centerId, tournamentId}} visibility="public"/>}
         <GrandFinaleLeaderboardView
             centerId={centerId}
             tournamentId={tournamentId}
@@ -69,5 +72,6 @@ export default async function GrandFinaleLeaderboardPage({ params }: { params: P
             pointConfig={grandFinalePoints}
             hasGrandFinale={hasGrandFinale}
         />
+      </>
     );
 }

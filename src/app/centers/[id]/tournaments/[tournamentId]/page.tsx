@@ -97,7 +97,7 @@ export default async function TournamentDetailPage({ params, searchParams }: { p
     const isRegAtTournament = tournament.registrations.some((r: any) => r.userId === session?.user?.id);
 
     // If user is manager and it's an EVENT, redirect to the only round's management page
-    if (isManager && tournament.type === 'EVENT' && tournament.leagueRounds.length > 0) {
+    if (isManager && tournament.type === 'EVENT' && tournament.leagueRounds.length === 1) {
         redirect(`/centers/${centerId}/tournaments/${tournament.id}/rounds/${tournament.leagueRounds[0].id}`);
     }
 

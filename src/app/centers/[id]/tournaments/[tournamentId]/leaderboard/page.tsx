@@ -30,7 +30,7 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ id
                 <div className="flex justify-start px-4">
                     <ManagementBackLink href={`/centers/${centerId}/tournaments/${tournamentId}`} />
                 </div>
-                <PublicRecordIntro title={tournament.name} kind="team" base={`/centers/${centerId}/tournaments/${tournamentId}`}/>
+                <PublicRecordIntro title={tournament.name} kind="team" shareTarget={{kind: 'team', centerId, tournamentId}} base={`/centers/${centerId}/tournaments/${tournamentId}`}/>
                 <LeagueLeaderboard
                     data={leaderboardData}
                     title={tournament.name}

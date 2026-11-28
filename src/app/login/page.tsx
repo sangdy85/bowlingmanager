@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { useActionState, Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { login, signInWithProvider } from '@/app/actions/auth';
+import { loginRedirectDestination } from '@/lib/admin-registration-navigation';
 import styles from '../AuthPage.module.css';
 
 function LoginForm() {
     const [errorMessage, dispatch, isPending] = useActionState(login, undefined);
     const searchParams = useSearchParams();
     const message = searchParams.get('message');
+    const destination = loginRedirectDestination(searchParams.get('callbackUrl'));
 
     const [email, setEmail] = useState('');
     const [rememberMe, setRememberMe] = useState(false);
@@ -61,6 +63,7 @@ function LoginForm() {
             )}
 
             <form action={handleSubmit} className={styles.form}>
+                <input type="hidden" name="callbackUrl" value={destination} />
                 <div className={styles.field}>
                     <label htmlFor="email" className="label">이메일</label>
                     <input
@@ -100,7 +103,7 @@ function LoginForm() {
 
             <div className="social-login-divider">또는</div>
             <div className={styles.social}>
-                <form action={() => signInWithProvider("google")}>
+                <form action={() => signInWithProvider("google", destination)}>
                     <button type="submit" className="btn btn-google w-full flex items-center justify-center">
                         <svg className="social-icon" width="18" height="18" viewBox="0 0 24 24">
                             <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v3.92h6.69c-.29 1.5-.14 2.87-1.12 3.53v2.92h6.63c3.87-3.57 6.18-8.83 6.18-14.3Z"/>
@@ -111,7 +114,7 @@ function LoginForm() {
                         Google 로그인
                     </button>
                 </form>
-                <form action={() => signInWithProvider("naver")}>
+                <form action={() => signInWithProvider("naver", destination)}>
                     <button type="submit" className="btn btn-naver w-full flex items-center justify-center">
                         <span className="social-icon" style={{ fontWeight: '900', fontFamily: 'sans-serif', fontSize: '16px', marginRight: '8px' }}>N</span>
                         네이버 로그인

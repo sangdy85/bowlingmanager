@@ -1,124 +1,111 @@
-import { useState } from 'react';
-import { useSession } from 'next-auth/react';
-import { joinCenterAsAdmin, leaveCenter } from '@/app/actions/center';
+'use client';
 
-export default function CenterRegistrationForm({ currentUserRole }: { currentUserRole?: string }) {
+import Link from 'next/link';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { getMyAdminAccessStatusAction, requestAdminAccessAction } from '@/app/actions/admin-access';
+import { leaveCenter } from '@/app/actions/center';
+
+type Requests = Extract<Awaited<ReturnType<typeof getMyAdminAccessStatusAction>>, { success: true }>['requests'];
+
+const labels: Record<string, string> = {
+    PENDING: '승인 대기', APPROVED: '승인됨', REJECTED: '거절됨', REVOKED: '취소됨', EXPIRED: '만료됨',
+};
+const date = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'short' });
+
+export default function CenterRegistrationForm({ currentUserRole, signedIn }: { currentUserRole?: string; signedIn: boolean }) {
     const { update } = useSession();
+    const router = useRouter();
     const [code, setCode] = useState('');
-    const [status, setStatus] = useState<{ type: 'success' | 'error', message: string } | null>(null);
+    const [status, setStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+    const [requests, setRequests] = useState<Requests | null>(null);
     const [isLoading, setIsLoading] = useState(false);
 
-    const isCenterAdmin = currentUserRole === 'CENTER_ADMIN';
+    const loadRequests = async () => {
+        const result = await getMyAdminAccessStatusAction();
+        if (!result.success) throw new Error(result.message);
+        setRequests(result.requests);
+    };
 
-    const handleJoin = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleJoin = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
         setIsLoading(true);
         setStatus(null);
-
         try {
-            const formData = new FormData();
-            formData.append('code', code);
-            await joinCenterAsAdmin(formData);
+            const result = await requestAdminAccessAction(new FormData(event.currentTarget));
+            setStatus({ type: result.success ? 'success' : 'error', message: result.message });
+            if (result.success) {
+                setCode('');
+                setRequests(null);
+            }
+        } catch {
+            setStatus({ type: 'error', message: '신청을 처리하지 못했습니다. 신청 상태를 확인해주세요.' });
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
-            // Immediate session update
-            await update({ role: 'CENTER_ADMIN' });
-
-            setStatus({ type: 'success', message: '볼링장 관리자 권한이 부여되었습니다.' });
-            setCode('');
-        } catch (error: any) {
-            setStatus({ type: 'error', message: error.message || '인증에 실패했습니다.' });
+    const handleStatus = async () => {
+        setIsLoading(true);
+        setStatus(null);
+        try {
+            await loadRequests();
+            await update();
+            router.refresh();
+        } catch {
+            setStatus({ type: 'error', message: '신청 상태를 확인하지 못했습니다. 잠시 후 다시 시도해주세요.' });
         } finally {
             setIsLoading(false);
         }
     };
 
     const handleLeave = async () => {
-        if (!confirm('정말로 볼링장 관리자 권한을 해지하시겠습니까? 관련 관리 권한이 모두 사라집니다.')) return;
-
+        if (!confirm('지정된 모든 볼링장의 관리자 권한을 해지하시겠습니까?')) return;
         setIsLoading(true);
         setStatus(null);
-
         try {
             await leaveCenter();
-
-            // Immediate session update
-            await update({ role: 'USER' });
-
-            setStatus({ type: 'success', message: '관리자 권한이 해지되었습니다. 일반 사용자로 전환되었습니다.' });
-        } catch (error: any) {
-            setStatus({ type: 'error', message: error.message || '권한 해지에 실패했습니다.' });
+            setRequests(null);
+            await update();
+            router.refresh();
+            setStatus({ type: 'success', message: '지정 관리자 연결을 해지했습니다.' });
+        } catch {
+            setStatus({ type: 'error', message: '권한 해지 상태를 확인해주세요.' });
         } finally {
             setIsLoading(false);
         }
     };
 
-    if (isCenterAdmin) {
-        return (
-            <div className="flex flex-col gap-4">
-                <div className="p-4 bg-primary/10 border border-primary/30 rounded-lg flex items-center gap-3">
-                    <div className="text-2xl">✅</div>
-                    <div>
-                        <p className="font-bold text-primary">인증된 볼링장 관리자</p>
-                        <p className="text-xs text-muted-foreground">볼링장 정보 관리 및 대회 개최 권한이 활성화되어 있습니다.</p>
-                    </div>
-                </div>
-
-                <div className="bg-secondary/30 p-4 rounded-lg">
-                    <p className="text-sm mb-3">더 이상 관리자 활동을 원하지 않으시면 아래 버튼을 눌러 권한을 해지할 수 있습니다.</p>
-                    <button
-                        onClick={handleLeave}
-                        className="btn btn-secondary text-destructive w-full hover:bg-destructive/10 border-destructive/20"
-                        disabled={isLoading}
-                    >
-                        {isLoading ? '처리 중...' : '관리자 권한 해지(탈퇴)하기'}
-                    </button>
-                </div>
-
-                {status && (
-                    <div className={`text-sm p-3 rounded-md mt-2 ${status.type === 'success' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 'bg-destructive/10 text-destructive border border-destructive/20'
-                        }`}>
-                        {status.message}
-                    </div>
-                )}
-            </div>
-        );
-    }
+    if (!signedIn) return <p>관리자 초대를 신청하려면 기존 회원 계정으로 로그인해주세요.</p>;
+    if (currentUserRole === 'SUPER_ADMIN') return <Link href="/admin/security">관리자 초대·승인</Link>;
 
     return (
-        <form onSubmit={handleJoin} className="flex flex-col gap-4">
-            <div>
-                <label className="label" htmlFor="centerCode">볼링장 인증 코드</label>
-                <div className="flex gap-2">
-                    <input
-                        className="input mb-0 flex-1 h-[46px]"
-                        type="text"
-                        id="centerCode"
-                        placeholder="전용 6자리 코드"
-                        value={code}
-                        onChange={(e) => setCode(e.target.value.toUpperCase())}
-                        required
-                        maxLength={6}
-                    />
-                    <button
-                        type="submit"
-                        className="btn btn-primary flex-shrink-0 px-6 h-[46px] py-0"
-                        style={{ whiteSpace: 'nowrap', minWidth: 'max-content' }}
-                        disabled={isLoading}
-                    >
-                        {isLoading ? '인증 중...' : '인증하기'}
-                    </button>
+        <div className="flex flex-col gap-4">
+            {currentUserRole === 'CENTER_ADMIN' && <p>현재 센터 관리자 계정입니다. 아래에서 연결 상태를 확인할 수 있으며, 다른 센터 연결에는 별도의 초대와 최종 승인이 필요합니다.</p>}
+            <form onSubmit={handleJoin} className="flex flex-col gap-2">
+                <label className="label" htmlFor="centerAdminInvite">관리자 초대 코드</label>
+                <div className="flex flex-wrap gap-2">
+                    <input className="input flex-1" id="centerAdminInvite" name="code" placeholder="BM2-…"
+                        value={code} onChange={event => setCode(event.target.value)} required maxLength={36}
+                        autoComplete="off" spellCheck={false} autoCapitalize="none" disabled={isLoading} />
+                    <button type="submit" className="btn btn-primary" disabled={isLoading}>관리자 신청</button>
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                    볼링장 소유자로부터 받은 6자리 영문/숫자 코드를 입력하세요.
-                </p>
+                <p className="text-sm text-muted-foreground">이메일 인증을 마친 계정에 발급된 일회용 코드입니다. 최고 관리자가 승인하면 권한이 적용됩니다.</p>
+            </form>
+            {status && <p role="status" className={status.type === 'error' ? 'text-destructive' : 'text-primary'}>{status.message}</p>}
+            <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-secondary" onClick={handleStatus} disabled={isLoading}>신청 상태 확인</button>
+                {currentUserRole === 'CENTER_ADMIN' && <button type="button" className="btn btn-secondary text-destructive"
+                    onClick={handleLeave} disabled={isLoading}>지정 관리자 권한 해지</button>}
             </div>
-
-            {status && (
-                <div className={`text-sm p-3 rounded-md ${status.type === 'success' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 'bg-destructive/10 text-destructive border border-destructive/20'
-                    }`}>
-                    {status.message}
-                </div>
-            )}
-        </form>
+            {requests?.length === 0 && <p>신청 이력이 없습니다.</p>}
+            {!!requests?.length && <ul className="space-y-2" aria-label="내 관리자 신청 이력">
+                {requests.map(request => <li key={request.id}>
+                    <strong>{request.center}</strong> · {labels[request.status] ?? '상태 확인 필요'} · {date.format(new Date(request.requestedAt))}
+                    {request.managedCenterId && <> · <Link href={`/centers/${request.managedCenterId}`}>볼링장 관리 열기</Link></>}
+                </li>)}
+            </ul>}
+        </div>
     );
 }

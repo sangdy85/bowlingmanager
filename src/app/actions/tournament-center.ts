@@ -59,6 +59,16 @@ export async function createTournament(centerId: string, formData: FormData) {
     } else if (type === 'EVENT') {
         settingsObj.gameMode = formData.get("gameMode"); // INDIVIDUAL, TEAM_2, etc.
         settingsObj.gameCount = formData.get("gameCount") ? parseInt(formData.get("gameCount") as string) : 3;
+        const requestedGroupCount = Number(formData.get("groupCount") ?? 1);
+        if (!Number.isSafeInteger(requestedGroupCount) || requestedGroupCount < 1 || requestedGroupCount > 12) {
+            throw new Error("조 수는 1~12개 사이로 선택해 주세요.");
+        }
+        settingsObj.groupCount = requestedGroupCount;
+        const requestedRankingPolicy = String(formData.get("rankingPolicy") ?? "DEDUP_BEST");
+        if (!["DEDUP_BEST", "DEDUP_IF_ALL_GROUPS", "TOP3_UNIQUE", "ALLOW_DUPLICATES"].includes(requestedRankingPolicy)) {
+            throw new Error("통합 순위의 중복 처리 방식을 확인해 주세요.");
+        }
+        settingsObj.rankingPolicy = requestedRankingPolicy;
         settingsObj.gameMethod = `올핀 ${settingsObj.gameCount}게임 진행`;
         settingsObj.target = formData.get("target");
         settingsObj.entryFeeText = formData.get("entryFeeText");
@@ -111,19 +121,26 @@ export async function createTournament(centerId: string, formData: FormData) {
             });
         }
     } else if (type === 'EVENT') {
-        // Create a single round for EVENT type to handle lane assignments and scores
-        const round = await (prisma.leagueRound as any).create({
-            data: {
+        const groupCount = settingsObj.groupCount as number;
+        const rounds = await prisma.$transaction(async (tx) => {
+            const createdRounds = await Promise.all(Array.from({ length: groupCount }, (_, index) =>
+                (tx.leagueRound as any).create({ data: {
                 tournamentId: tournament.id,
-                roundNumber: 1,
+                roundNumber: index + 1,
                 date: startDate,
                 registrationStart: parseKSTDate(settingsObj.registrationStart),
-            }
+            } })),
+            );
+            return createdRounds;
         });
 
         revalidatePath(`/centers/${centerId}`);
-        // For EVENT type, go directly to the round settings page as requested
-        redirect(`/centers/${centerId}/tournaments/${tournament.id}/rounds/${round.id}?tab=settings`);
+        // Multi-group events need the overview so managers can see every group's four management entries.
+        if (groupCount > 1) {
+            redirect(`/centers/${centerId}/tournaments/${tournament.id}`);
+        }
+        // Preserve the original one-group flow.
+        redirect(`/centers/${centerId}/tournaments/${tournament.id}/rounds/${rounds[0].id}?tab=settings`);
         return;
     }
 
@@ -318,6 +335,11 @@ export async function updateTournamentBasicInfo(tournamentId: string, formData: 
 
         if (tournament.type === 'EVENT') {
             newSettings.gameMode = formData.get("gameMode");
+            const rankingPolicy = String(formData.get("rankingPolicy") ?? newSettings.rankingPolicy ?? "DEDUP_BEST");
+            if (!["DEDUP_BEST", "DEDUP_IF_ALL_GROUPS", "TOP3_UNIQUE", "ALLOW_DUPLICATES"].includes(rankingPolicy)) {
+                throw new Error("통합 순위의 중복 처리 방식을 확인해 주세요.");
+            }
+            newSettings.rankingPolicy = rankingPolicy;
             newSettings.gameCount = formData.get("gameCount") ? parseInt(formData.get("gameCount") as string) : 3;
             newSettings.gameMethod = `올핀 ${formData.get("gameCount")}게임 진행`;
             newSettings.target = formData.get("target");

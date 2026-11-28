@@ -1,11 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import prisma from '@/lib/prisma';
+import { isScoreboardQuotaExemptEmail } from '@/lib/operations-config.server';
 import { OcrSpaceError, reserveOcrBuckets, type OcrUsageTransaction } from '@/lib/ocr-space-limits';
 import type { ScoreboardOcrResult } from '@/lib/scoreboard-ocr';
 
 export const SCOREBOARD_MEMBER_DAILY_LIMIT = 5;
-const TEST_ACCOUNT = 'sangdy85@naver.com';
 
 export class ScoreboardMemberQuotaError extends OcrSpaceError {
     constructor() { super('오늘의 사진 분석 5회를 모두 사용했습니다. 한국 시간 자정 이후 다시 이용하거나 점수를 직접 입력해주세요.', 'QUOTA'); }
@@ -38,7 +38,7 @@ export function createScoreboardMemberQuota(deps: Dependencies = defaults) {
                 // Resolve the account from authenticated server identity, never request email or roles.
                 const user = userId ? await deps.findUser(userId) : null;
                 if (!user) return { success: false, errorType: 'GENERAL', message: '로그인 상태를 확인해주세요.' };
-                return await context.run({ userId, exempt: user.email.trim().toLowerCase() === TEST_ACCOUNT, charged: false }, operation);
+                return await context.run({ userId, exempt: isScoreboardQuotaExemptEmail(user.email), charged: false }, operation);
             } catch (error) {
                 if (error instanceof ScoreboardMemberQuotaError) return { success: false, errorType: 'QUOTA', quotaScope: 'MEMBER', message: error.message };
                 return { success: false, errorType: 'GENERAL', message: '분석 사용량 저장소를 확인해주세요.' };

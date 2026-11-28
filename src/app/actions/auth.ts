@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { generateVerificationToken } from "@/lib/tokens";
 import { sendVerificationEmail, sendPasswordResetEmail } from "@/lib/mail";
 import { checkCredentials } from "@/lib/credentials-auth";
+import { loginRedirectDestination } from "@/lib/admin-registration-navigation";
 import {
     CODE_FAILURE_POLICY,
     CODE_SEND_POLICY,
@@ -86,7 +87,7 @@ export async function login(prevState: string | undefined, formData: FormData) {
         await signIn("credentials", {
             email,
             password,
-            redirectTo: "/",
+            redirectTo: loginRedirectDestination(formData.get("callbackUrl")),
         });
     } catch (error) {
         if (error instanceof AuthError) {
@@ -149,6 +150,9 @@ export async function register(prevState: string | undefined, formData: FormData
             }
         });
 
+        if (process.env.GA4_ENABLED === "true") {
+            await import("@/lib/signup-analytics.server").then(module => module.markSignupComplete()).catch(() => {});
+        }
         return redirect("/login?message=registered");
     } catch (error: any) {
         if (error.digest?.startsWith("NEXT_REDIRECT")) throw error;
@@ -290,9 +294,9 @@ export async function resetPassword(email: string, code: string, newPassword: st
     }
 }
 
-export async function signInWithProvider(provider: "google" | "naver") {
+export async function signInWithProvider(provider: "google" | "naver", destination?: string) {
     try {
-        await signIn(provider, { redirectTo: "/" });
+        await signIn(provider, { redirectTo: loginRedirectDestination(destination) });
     } catch (error: any) {
         if (error.digest?.startsWith("NEXT_REDIRECT")) throw error;
         throw error;

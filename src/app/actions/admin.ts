@@ -55,12 +55,22 @@ export async function deleteBowlingCenter(id: string) {
 
 // User Actions
 export async function updateUserRole(userId: string, role: string) {
-    await verifySuperAdmin();
-    await prisma.user.update({
-        where: { id: userId },
-        data: { role },
+    const actorUserId = await verifySuperAdmin();
+    if (!["USER", "CENTER_ADMIN", "SUPER_ADMIN"].includes(role)) throw new Error("Invalid role");
+    await prisma.$transaction(async tx => {
+        const actor = await tx.user.findUnique({ where: { id: actorUserId }, select: { role: true } });
+        if (actor?.role !== "SUPER_ADMIN") throw new Error("Unauthorized");
+        const target = await tx.user.findUnique({ where: { id: userId }, select: { role: true } });
+        if (!target || (target.role === "SUPER_ADMIN" && role !== "SUPER_ADMIN")) throw new Error("Super Admin role is protected");
+        const changed = await tx.user.updateMany({ where: { id: userId, role: target.role }, data: { role } });
+        if (changed.count !== 1) throw new Error("Account role changed; retry after refreshing");
+        if (role === "USER") {
+            await tx.user.update({ where: { id: userId }, data: { managedCenters: { set: [] } } });
+        }
+        await tx.securityAuditEvent.create({ data: { action: "ADMIN_ROLE_CHANGED", actorUserId, subjectUserId: userId } });
     });
     revalidatePath("/admin/users");
+    revalidatePath("/admin/centers");
 }
 
 export async function deleteUser(userId: string) {

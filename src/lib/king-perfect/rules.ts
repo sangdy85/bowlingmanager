@@ -17,7 +17,7 @@ export function defaultRules(): Rules {
     scoring: { ROUND1: null, ROUND2: null, FINAL: null },
     round2Mapping: [[1,2,3],[4,5,6],[7,8,9],[10,11,12]], mappingConfirmed: false,
     handicapCap: null, lanes: [[9,10],[11,12],[13,14],[15,16]], finalLanes: [9,10],
-    bankAccount: '카카오뱅크 3333-23-7471201 / 정찬희', registrationStart: null, registrationEnd: null,
+    bankAccount: '', registrationStart: null, registrationEnd: null,
     prizeBasis: null, prizeBase: null, prizeConfirmed: false };
 }
 export function ensure(value: unknown, message: string): asserts value { if (!value) throw new Error(message); }

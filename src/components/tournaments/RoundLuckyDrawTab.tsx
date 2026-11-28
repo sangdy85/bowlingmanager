@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { updateLuckyDrawResult } from '@/app/actions/round-actions';
-import { getRoundFinalResults } from '@/lib/round-final-results';
+import { combineEventGroupResults, getEventGroupRounds, getRoundFinalResults } from '@/lib/round-final-results';
+import { getRoundMaxParticipants, getWaitlistedRegistrationIds } from '@/lib/round-capacity';
 import { getEligibleCandidates, getPrizeWinnerRegistrationIds, participantName, type LotteryParticipant } from '@/lib/lottery-ui';
 import LotteryRace from './LotteryRace';
 import { appendRaceWinners, createLotteryRacePlan, RACE_COUNTDOWN_MS, RACE_FINISH_HOLD_MS, RACE_DURATION_MS, type LotteryRacePlan } from '@/lib/lottery-race';
@@ -41,9 +42,22 @@ export default function RoundLuckyDrawTab({ round }: { round: any }) {
     const settings = round.tournament?.settings ? JSON.parse(round.tournament.settings) : {};
     const maxParticipants = settings.roundMaxParticipants?.[round.roundNumber] ?? round.tournament?.maxParticipants ?? settings.maxParticipants ?? 0;
     const supported = ['CHAMP', 'EVENT'].includes(round.tournament?.type);
-    const { sortedResults, isTeamEvent } = supported ? getRoundFinalResults(round) : { sortedResults: [], isTeamEvent: false };
-    const topIds = getPrizeWinnerRegistrationIds(sortedResults, isTeamEvent);
-    const pool = getEligibleCandidates<LotteryParticipant>(round.participants, winners.map(p => p.registrationId), excludeRankers ? topIds : [], maxParticipants);
+    // A multi-group (조) EVENT draws once for everyone in every group, and the prize winners come from the combined ranking.
+    const groupRounds = getEventGroupRounds(round);
+    const multiGroup = groupRounds.length > 1;
+    const { sortedResults, isTeamEvent } = !supported
+        ? { sortedResults: [], isTeamEvent: false }
+        : multiGroup
+            ? combineEventGroupResults(groupRounds, settings.rankingPolicy || 'DEDUP_BEST', Math.max(Number(settings.groupCount) || 1, groupRounds.length))
+            : getRoundFinalResults(round);
+    const topIds = getPrizeWinnerRegistrationIds(sortedResults.map((r: any) => ({ ...r, id: r.sourceId ?? r.id })), isTeamEvent);
+    const drawParticipants = multiGroup
+        ? groupRounds.flatMap((group: any) => {
+            const waiting = getWaitlistedRegistrationIds(group.participants, getRoundMaxParticipants(group, settings));
+            return group.participants.filter((p: LotteryParticipant) => !waiting.has(p.registrationId));
+        })
+        : round.participants;
+    const pool = getEligibleCandidates<LotteryParticipant>(drawParticipants, winners.map(p => p.registrationId), excludeRankers ? topIds : [], multiGroup ? 0 : maxParticipants);
     const racePool = race?.pool ?? pool;
     const locked = running || isSaving || isFinalized;
     const lastWinner = winners[winners.length - 1];
@@ -110,12 +124,12 @@ export default function RoundLuckyDrawTab({ round }: { round: any }) {
         {saved.error && <p className={styles.notice} role="alert">저장된 추첨 결과를 읽지 못했습니다. 기존 결과 보호를 위해 추첨이 잠겼습니다.</p>}
         <div className={styles.controls}>
             <label className={styles.countLabel}>추첨 인원<select value={winnerCount} disabled={locked || winners.length > 0} onChange={event => { setWinnerCount(Number(event.target.value)); setRace(null); }}>{Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}명</option>)}</select></label>
-            <label className={styles.checkLabel}><input type="checkbox" checked={excludeRankers} disabled={locked || winners.length > 0} onChange={event => { setExcludeRankers(event.target.checked); setRace(null); }} />입상자 제외 <span>현재 회차 1·2·3등 + 여성챔프</span></label>
+            <label className={styles.checkLabel}><input type="checkbox" checked={excludeRankers} disabled={locked || winners.length > 0} onChange={event => { setExcludeRankers(event.target.checked); setRace(null); }} />입상자 제외 <span>{multiGroup ? '통합 순위 1·2·3등 + 여성챔프' : '현재 회차 1·2·3등 + 여성챔프'}</span></label>
             <div className={raceStyles.duration}><span>레이스 시간</span><strong>약 0:50 <small>경기 45~55초 · 준비 3초</small></strong></div>
             <div className={styles.poolStat}><strong>{pool.length}</strong><span>남은 후보</span></div>
         </div>
         <p className={styles.help}>대기자와 이미 당첨된 참가자는 후보에서 제외됩니다. 추첨을 시작한 뒤 설정을 바꾸려면 먼저 초기화하세요.</p>
-        {excludeRankers && <p className={styles.notice}>{topIds.length ? `이번 회차 입상자 ${topIds.length}명 제외: ${round.participants.filter((p: LotteryParticipant) => topIds.includes(p.registrationId)).map(participantName).join(', ')}` : '입력된 점수가 없어 현재 제외되는 입상자가 없습니다.'}</p>}
+        {excludeRankers && <p className={styles.notice}>{topIds.length ? `${multiGroup ? '통합 순위' : '이번 회차'} 입상자 ${topIds.length}명 제외: ${drawParticipants.filter((p: LotteryParticipant, i: number, all: LotteryParticipant[]) => topIds.includes(p.registrationId) && all.findIndex(o => o.registrationId === p.registrationId) === i).map(participantName).join(', ')}` : '입력된 점수가 없어 현재 제외되는 입상자가 없습니다.'}</p>}
         {!isFinalized && pool.length < winnerCount - winners.length && <p className={styles.notice}>남은 후보가 목표 인원보다 적습니다. 최대 {pool.length}명을 추가 추첨할 수 있습니다.</p>}
         <div className={styles.actions}>
             <button type="button" className={`${ui.button} ${ui.primary} ${styles.drawButton}`} onClick={handleDraw} disabled={locked || !pool.length || winners.length >= winnerCount}>{isFinalized ? '저장 완료 · 잠금' : running ? '레이스 진행 중…' : winners.length >= winnerCount ? '추첨 완료' : !pool.length ? '추첨 가능한 인원이 없습니다' : `레이스 시작 · ${Math.min(winnerCount - winners.length, pool.length)}명 추첨`}</button>
