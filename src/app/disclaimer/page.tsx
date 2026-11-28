@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_HREF } from '@/lib/public-contact';
 import styles from '@/components/public/Public.module.css';
 import PublicNav from '@/components/public/PublicNav';
 import { PUBLIC_ORIGIN } from '@/lib/public-web';
@@ -70,7 +71,7 @@ export default function DisclaimerPage() {
             제공된 정보에 대한 오류 제보, 정정 요청, 권리 침해 신고 또는 법적 문의사항이 있으신 경우 언제든지 고객 문의 센터로 연락해 주시기 바랍니다.
           </p>
           <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-slate-700">
-            <p><strong>담당 문의처</strong>: info@bowlingmanager.co.kr</p>
+            <p><strong>담당 문의처</strong>: <a href={PUBLIC_CONTACT_HREF}>{PUBLIC_CONTACT_EMAIL}</a></p>
             <p><strong>1:1 문의 페이지</strong>: <Link href="/inquiry" className="text-blue-600 underline">고객 문의 센터 바로가기</Link></p>
           </div>
         </div>

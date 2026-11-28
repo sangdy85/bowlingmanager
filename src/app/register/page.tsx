@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { register, sendCode, signInWithProvider } from '@/app/actions/auth';
 import styles from '../AuthPage.module.css';
+import { trackAnalyticsEvent } from '@/lib/analytics-events';
 
 export default function RegisterPage() {
     const [errorMessage, dispatch, isPending] = useActionState(register, undefined);
@@ -14,6 +15,7 @@ export default function RegisterPage() {
 
     const handleSendCode = async () => {
         if (!email) return;
+        trackAnalyticsEvent('signup_start');
         setSendLoading(true);
         setSendMsg("");
         try {
@@ -37,7 +39,7 @@ export default function RegisterPage() {
                 </header>
                 
                 <div className={styles.social}>
-                    <form action={() => signInWithProvider("google")}>
+                    <form action={() => signInWithProvider("google")} onSubmit={() => trackAnalyticsEvent('signup_start')}>
                         <button type="submit" className="btn btn-google w-full flex items-center justify-center">
                             <svg className="social-icon" width="18" height="18" viewBox="0 0 24 24">
                                 <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v3.92h6.69c-.29 1.5-.14 2.87-1.12 3.53v2.92h6.63c3.87-3.57 6.18-8.83 6.18-14.3Z"/>
@@ -48,7 +50,7 @@ export default function RegisterPage() {
                             Google 계정으로 가입
                         </button>
                     </form>
-                    <form action={() => signInWithProvider("naver")}>
+                    <form action={() => signInWithProvider("naver")} onSubmit={() => trackAnalyticsEvent('signup_start')}>
                         <button type="submit" className="btn btn-naver w-full flex items-center justify-center">
                             <span className="social-icon" style={{ fontWeight: '900', fontFamily: 'sans-serif', fontSize: '16px', marginRight: '8px' }}>N</span>
                             네이버 계정으로 가입
@@ -58,7 +60,7 @@ export default function RegisterPage() {
 
                 <div className="social-login-divider">또는 일반 이메일 가입</div>
 
-                <form action={dispatch} className={styles.form}>
+                <form action={dispatch} className={styles.form} onSubmit={() => trackAnalyticsEvent('signup_start')}>
                     <div className={styles.field}>
                         <label htmlFor="name" className="label">이름</label>
                         <input

@@ -31,7 +31,7 @@ export default async function IndividualLeaderboardPage({ params }: { params: Pr
                     <ManagementBackLink href={`/centers/${centerId}/tournaments/${tournamentId}`} />
                 </div>
 
-                <PublicRecordIntro title={tournament.name} kind="individual" base={`/centers/${centerId}/tournaments/${tournamentId}`}/>
+                <PublicRecordIntro title={tournament.name} kind="individual" shareTarget={{kind: 'individual', centerId, tournamentId}} base={`/centers/${centerId}/tournaments/${tournamentId}`}/>
                 <IndividualLeaderboard
                     data={leaderboardData}
                     title={tournament.name}

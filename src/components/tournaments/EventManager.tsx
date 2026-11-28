@@ -19,16 +19,17 @@ export default function EventManager({ tournament, centerId, isManager }: EventM
         return <div className="p-4 border rounded">생성된 이벤트가 없습니다.</div>;
     }
 
-    // Single Round for Event Match
-    const round = tournament.leagueRounds[0];
     let settings: any = {};
     try {
         if (tournament.settings) settings = JSON.parse(tournament.settings);
     } catch (e) {
         console.error("Failed to parse settings in EventManager", e);
     }
+    const rounds = [...tournament.leagueRounds].sort((a: any, b: any) => a.roundNumber - b.roundNumber);
+    const groupCount = Math.max(rounds.length, Number(settings.groupCount) || 1);
+    const round = rounds[0];
 
-    const menuItems = isManager ? [
+    const sharedItems = [
         {
             label: '대회 설정',
             href: `/centers/${centerId}/tournaments/${tournament.id}/rounds/${round.id}?tab=settings`,
@@ -37,46 +38,41 @@ export default function EventManager({ tournament, centerId, isManager }: EventM
             color: 'bg-slate-700'
         },
         {
-            label: '참가자 관리',
-            href: `/centers/${centerId}/tournaments/${tournament.id}/rounds/${round.id}?tab=participants`,
-            icon: '👥',
-            desc: '참가자 명단을 확인하고 관리합니다.',
-            color: 'bg-blue-600'
-        },
-        {
-            label: '레인 배정',
-            href: `/centers/${centerId}/tournaments/${tournament.id}/rounds/${round.id}?tab=lanes`,
-            icon: 'Bowling',
-            desc: '참가자들의 레인을 배정합니다.',
-            color: 'bg-indigo-600'
-        },
-        {
-            label: '점수 입력/집계',
-            href: `/centers/${centerId}/tournaments/${tournament.id}/rounds/${round.id}?tab=scoring`,
-            icon: '📝',
-            desc: '경기 점수를 입력하고 순위를 확인합니다.',
-            color: 'bg-green-600'
-        },
-        {
-            label: '사이드 게임',
-            href: `/centers/${centerId}/tournaments/${tournament.id}/rounds/${round.id}?tab=sideGame`,
-            icon: '🎯',
-            desc: '사이드 게임(나인핀 등) 결과를 관리합니다.',
-            color: 'bg-amber-600'
-        },
-        {
             label: '행운권 추첨',
             href: `/centers/${centerId}/tournaments/${tournament.id}/rounds/${round.id}?tab=luckyDraw`,
             icon: '🍀',
             desc: '참가자를 대상으로 행운권을 추첨합니다.',
             color: 'bg-pink-600'
         },
-    ] : [
+    ];
+    const groupItems = rounds.flatMap((groupRound: any, index: number) => {
+        const groupNumber = groupRound.roundNumber || index + 1;
+        const path = `/centers/${centerId}/tournaments/${tournament.id}/rounds/${groupRound.id}`;
+        const prefix = groupCount > 1 ? `${groupNumber}조 ` : '';
+        return [
+            { label: `${prefix}참가자${groupCount === 1 ? ' 관리' : ''}`, href: `${path}?tab=participants`, icon: '👥', desc: `${groupNumber}조 참가자 명단을 관리합니다.`, color: 'bg-blue-600' },
+            { label: `${prefix}레인 배정`, href: `${path}?tab=lanes`, icon: '🎳', desc: `${groupNumber}조 레인을 배정합니다.`, color: 'bg-indigo-600' },
+            { label: `${prefix}점수 입력${groupCount === 1 ? '/집계' : ''}`, href: `${path}?tab=scoring`, icon: '📝', desc: `${groupNumber}조 경기 점수를 입력합니다.`, color: 'bg-green-600' },
+            { label: `${prefix}${groupCount === 1 ? '사이드 게임' : '사이드'}`, href: `${path}?tab=sideGame`, icon: '🎯', desc: `${groupNumber}조 사이드 게임을 관리합니다.`, color: 'bg-amber-600' },
+        ];
+    });
+    const menuItems = isManager ? [
+        ...sharedItems.slice(0, 1),
+        ...groupItems,
         {
-            label: '최종 경기 결과',
+            label: '통합 최종 순위',
             href: `/centers/${centerId}/tournaments/${tournament.id}/rounds/${round.id}?tab=finalResults`,
             icon: '🏆',
-            desc: '대회 최종 순위와 성적을 확인합니다.',
+            desc: `${groupCount}개 조의 점수를 합산한 최종 결과를 확인합니다.`,
+            color: 'bg-emerald-700'
+        },
+        ...sharedItems.slice(1),
+    ] : [
+        {
+            label: groupCount > 1 ? '통합 최종 경기 결과' : '최종 경기 결과',
+            href: `/centers/${centerId}/tournaments/${tournament.id}/rounds/${round.id}?tab=finalResults`,
+            icon: '🏆',
+            desc: '전체 조의 최종 순위와 성적을 확인합니다.',
             color: 'bg-green-600'
         },
         {
@@ -174,6 +170,16 @@ export default function EventManager({ tournament, centerId, isManager }: EventM
                                         <option value="TEAM_4">4인조 전</option>
                                         <option value="TEAM_5">5인조 전</option>
                                         <option value="TEAM_6">6인조 전</option>
+                                    </select>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-xs font-black text-slate-500 uppercase tracking-widest block ml-1">통합 순위 중복 처리</label>
+                                    <select name="rankingPolicy" defaultValue={settings.rankingPolicy || 'DEDUP_BEST'} className="input h-14 bg-gray-50 border-gray-200 focus:bg-white transition-all text-sm font-bold">
+                                        <option value="DEDUP_BEST">중복 참가자는 최고 점수 1개만 반영</option>
+                                        <option value="DEDUP_IF_ALL_GROUPS">모든 조 참가자만 최고 점수 1개 반영</option>
+                                        <option value="TOP3_UNIQUE">1~3위만 참가자 중복 제거</option>
+                                        <option value="ALLOW_DUPLICATES">중복 제거 없이 모두 반영</option>
                                     </select>
                                 </div>
 

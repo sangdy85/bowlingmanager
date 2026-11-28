@@ -18,13 +18,13 @@ export default async function AdminCentersPage() {
 
     return (
         <div className={styles.page}>
-            <DashboardHeader eyebrow="SYSTEM MANAGEMENT" title="볼링장 관리" description="볼링장별 소유자, 지정 관리자와 인증 코드를 확인하세요." actions={<StatusBadge tone="primary">등록 볼링장 {centers.length.toLocaleString("ko-KR")}곳</StatusBadge>} />
-            <p className={styles.assignmentNotice}>지정 관리자는 이 볼링장에 연결된 계정입니다. 계정 역할만 변경해도 담당 볼링장이 자동으로 연결되지는 않습니다.</p>
+            <DashboardHeader eyebrow="SYSTEM MANAGEMENT" title="볼링장 관리" description="볼링장별 소유자와 지정 관리자를 확인하세요." actions={<StatusBadge tone="primary">등록 볼링장 {centers.length.toLocaleString("ko-KR")}곳</StatusBadge>} />
+            <p className={styles.assignmentNotice}>센터 관리자 연결은 <Link href="/admin/security">관리자 초대·승인</Link>에서 처리합니다. 계정 역할 변경은 담당 볼링장을 지정하지 않습니다.</p>
             <AdminCenterModal />
 
             <div className={styles.list}>
                 {centers.length === 0 ? (
-                    <EmptyState title="등록된 볼링장이 없어요" description="새 볼링장을 등록하면 센터 정보와 인증 코드를 관리할 수 있습니다." />
+                    <EmptyState title="등록된 볼링장이 없어요" description="새 볼링장을 등록해 센터 정보를 관리하세요." />
                 ) : (
                     centers.map((center) => (
                         <article key={center.id} className={styles.listCard}>
@@ -36,7 +36,7 @@ export default async function AdminCentersPage() {
                                     <div><dt>지정 관리자 {center.managers.length}명</dt><dd>{center.managers.length ? <ul>{center.managers.map(manager => <li key={manager.id}>{manager.name}<span>{manager.email}</span></li>)}</ul> : <StatusBadge tone="warning">아직 연결된 관리자가 없습니다</StatusBadge>}</dd></div>
                                 </dl>
                                 <div className={styles.code}>
-                                    <span className={styles.listMeta}>전용 코드: {center.code}</span>
+                                    <span className={styles.listMeta}>센터 식별 코드 {center.code}</span>
                                     <CopyButton text={center.code} />
                                 </div>
                             </div>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
+import { PUBLIC_CONTACT_EMAIL, PUBLIC_CONTACT_HREF } from '@/lib/public-contact';
 import controls from './CenterControls.module.css';
 import { createTournament } from '@/app/actions/tournament-center';
 
@@ -237,8 +238,8 @@ export default function NewTournamentForm({ centerId, kingPerfectEnabled = false
                     </p>
                     <div className="bg-white p-4 rounded-lg border border-teal-100 mb-6">
                         <p className="text-sm font-bold text-slate-500 mb-1">개발 및 커스터마이징 문의</p>
-                        <a href="mailto:bronzemusic0828@gmail.com" className="text-lg font-black text-teal-600 hover:text-teal-800 hover:underline">
-                            bronzemusic0828@gmail.com
+                        <a href={PUBLIC_CONTACT_HREF} className="text-lg font-black text-teal-600 hover:text-teal-800 hover:underline">
+                            {PUBLIC_CONTACT_EMAIL}
                         </a>
                     </div>
 
@@ -278,6 +279,27 @@ export default function NewTournamentForm({ centerId, kingPerfectEnabled = false
                             <div>
                                 <label className="label">대회 명칭</label>
                                 <input name="name" type="text" className="input" placeholder="예: 2024 개관 기념 이벤트전" required />
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="label">경기 조 수</label>
+                                    <select name="groupCount" className="input" defaultValue={1}>
+                                        {Array.from({ length: 12 }, (_, index) => index + 1).map(count => (
+                                            <option key={count} value={count}>{count}개 조</option>
+                                        ))}
+                                    </select>
+                                    <p className="text-xs text-secondary-foreground mt-1">조마다 참가자, 레인 배정, 점수 입력, 사이드 관리가 별도로 생성됩니다.</p>
+                                </div>
+                                <div>
+                                    <label className="label">통합 순위 중복 처리</label>
+                                    <select name="rankingPolicy" className="input" defaultValue="DEDUP_BEST">
+                                        <option value="DEDUP_BEST">중복 참가자는 최고 점수 1개만 반영</option>
+                                        <option value="DEDUP_IF_ALL_GROUPS">모든 조 참가자만 최고 점수 1개 반영</option>
+                                        <option value="TOP3_UNIQUE">1~3위만 참가자 중복 제거</option>
+                                        <option value="ALLOW_DUPLICATES">중복 제거 없이 모두 반영</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -1,13 +1,25 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { changePassword, deleteAccount } from '@/app/actions/profile';
 import { signOut, useSession } from 'next-auth/react';
 import CenterRegistrationForm from '@/components/CenterRegistrationForm';
 import styles from './SettingsPage.module.css';
+import { ADMIN_REGISTRATION_LOGIN } from '@/lib/admin-registration-navigation';
 
 export default function SettingsPage() {
-    const { data: session } = useSession();
+    const { data: session, status, update } = useSession({
+        required: true,
+        // A just-finished login can briefly read as signed out, so ask once more before sending to the login page.
+        async onUnauthenticated() {
+            try {
+                const latest = await update();
+                if (!latest?.user) window.location.replace(ADMIN_REGISTRATION_LOGIN);
+            } catch {
+                window.location.replace(ADMIN_REGISTRATION_LOGIN);
+            }
+        },
+    });
     const [passwordState, passwordAction, isPasswordPending] = useActionState(changePassword, null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -34,6 +46,17 @@ export default function SettingsPage() {
             setIsDeleting(false);
         }
     };
+
+    useEffect(() => {
+        if (status !== 'authenticated') return;
+        const wantsAdminSection = window.location.hash === '#center-admin'
+            || new URLSearchParams(window.location.search).get('section') === 'center-admin';
+        if (wantsAdminSection) document.getElementById('center-admin')?.scrollIntoView({ block: 'start' });
+    }, [status]);
+
+    if (status === 'loading') {
+        return <div className={styles.page}><p role="status">로그인 상태를 확인하고 있습니다.</p></div>;
+    }
 
     return (
         <div className={styles.page}>
@@ -142,9 +165,9 @@ export default function SettingsPage() {
             )}
 
             {/* Bowling Center Registration Section */}
-            <section className={`card ${styles.section}`}>
-                <div className={styles.sectionHeader}><h2 className={styles.sectionTitle}>볼링장 관리자 등록</h2></div>
-                <CenterRegistrationForm currentUserRole={session?.user?.role} />
+            <section id="center-admin" aria-labelledby="center-admin-title" className={`card ${styles.section}`} style={{ scrollMarginTop: '6rem' }}>
+                <div className={styles.sectionHeader}><h2 id="center-admin-title" className={styles.sectionTitle}>볼링장 관리자 등록</h2></div>
+                <CenterRegistrationForm key={session?.user?.id} signedIn={!!session?.user?.id} currentUserRole={session?.user?.role} />
             </section>
 
             {/* Account Deletion Section */}

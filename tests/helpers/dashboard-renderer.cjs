@@ -14,7 +14,7 @@ function createRenderer({ records = [], authenticated = true, hasTeam = true, ma
   const styles = new Map();
   const cache = new Map();
   const team = { id: 'fixture-team', name: '테스트 볼링클럽', ownerId: manager ? 'fixture-user' : 'another-user', User: [] };
-  const user = { id: 'fixture-user', name, teamMemberships: hasTeam ? [{ teamId: team.id, team }] : [] };
+  const user = { id: 'fixture-user', name, role, teamMemberships: hasTeam ? [{ teamId: team.id, team }] : [] };
   const prisma = {
     user: { findUnique: async () => user, count: async () => admin.userCount ?? 0, findMany: async () => (admin.users ?? []).map(user => ({ ownedCenters: [], managedCenters: [], ...user })) },
     team: { count: async () => admin.teamCount ?? 0, findMany: async () => admin.teams ?? [] },

@@ -3,6 +3,8 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/NavbarWrapper";
 import Footer from "@/components/Footer";
+import Analytics from '@/components/analytics/Analytics';
+import { analyticsConfig } from '@/lib/analytics-policy';
 import AuthContext from '@/components/AuthContext';
 
 
@@ -34,6 +36,7 @@ export default function RootLayout({
               </main>
             </div>
             <Footer />
+            <Analytics config={analyticsConfig()} />
           </div>
         </AuthContext>
       </body>

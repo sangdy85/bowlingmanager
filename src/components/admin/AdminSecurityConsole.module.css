@@ -1,0 +1,14 @@
+.console { display: grid; gap: 20px; min-width: 0; }
+.panel { padding: 24px; background: var(--dashboard-surface, white); border: 1px solid var(--dashboard-border, #d5deea); border-radius: 14px; min-width: 0; }
+.panel h2 { margin: 0 0 12px; font-size: 18px; color: var(--dashboard-text, #10283e); }
+.panel p, .panel li { color: var(--dashboard-muted, #52657a); line-height: 1.8; font-size: 13px; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 16px; }
+.form label { display: grid; gap: 8px; min-width: 0; font-size: 13px; font-weight: 700; }
+.form input, .form select { width: 100%; min-width: 0; padding: 10px; border: 1px solid #a6b7ca; border-radius: 8px; background: white; color: #10283e; min-height: 44px; }
+.notice { padding: 18px; border: 1px solid #99c8bc; border-radius: 10px; background: #eff9f5; color: #123e35; overflow-wrap: anywhere; }
+.code { display: block; margin: 14px 0; font-size: 17px; overflow-wrap: anywhere; user-select: all; }
+.row { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px; border-top: 1px solid #d5deea; padding: 16px 0; overflow-wrap: anywhere; }
+.row p { margin: 5px 0 0; }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.console :is(button,input,select):focus-visible { outline: 3px solid #0d9488; outline-offset: 3px; }
+@media (max-width: 800px) { .form { grid-template-columns: minmax(0, 1fr); } .panel { padding: 18px; } }

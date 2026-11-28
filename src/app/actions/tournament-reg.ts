@@ -7,7 +7,7 @@ import { getEffectiveRoundDate, calculateTournamentStatus } from "@/lib/tourname
 
 import { v4 as uuidv4 } from 'uuid';
 
-export async function registerForTournament(tournamentId: string, participants: any[]) {
+export async function registerForTournament(tournamentId: string, participants: any[], groupRoundId?: string) {
     const session = await auth();
     if (!session?.user?.id) throw new Error("로그인이 필요합니다.");
 
@@ -61,6 +61,16 @@ export async function registerForTournament(tournamentId: string, participants: 
 
         if (recruitingRound) {
             targetRoundId = recruitingRound.id;
+        }
+    }
+
+    // A multi-group (조) EVENT is one round per group: a sign-up joins the group the bowler picked, not all of them.
+    let eventRoundIds: string[] = [];
+    if (tournament.type === 'EVENT') {
+        eventRoundIds = tournament.leagueRounds.map(r => r.id);
+        if (tournament.leagueRounds.length > 1) {
+            if (!groupRoundId || !eventRoundIds.includes(groupRoundId)) throw new Error("참가할 조를 선택해 주세요.");
+            eventRoundIds = [groupRoundId];
         }
     }
 
@@ -147,17 +157,16 @@ export async function registerForTournament(tournamentId: string, participants: 
                     }
                 });
             } else if (tournament.type === 'EVENT' && tournament.leagueRounds.length > 0) {
-                // For EVENT, usually joins all rounds assigned to it
-                for (const round of tournament.leagueRounds) {
+                for (const roundId of eventRoundIds) {
                     await (tx as any).roundParticipant.upsert({
                         where: {
                             roundId_registrationId: {
-                                roundId: round.id,
+                                roundId,
                                 registrationId,
                             }
                         },
                         create: {
-                            roundId: round.id,
+                            roundId,
                             registrationId,
                         },
                         update: {}

@@ -23,6 +23,8 @@ model User {
   createdAt                       DateTime                          @default(now())
   updatedAt                       DateTime                          @updatedAt
   emailVerified                   DateTime?
+  bowlingTrialApplications        BowlingTrialApplication[]         @relation("TrialApplicant")
+  reviewedBowlingTrials           BowlingTrialApplication[]         @relation("TrialReviewer")
   ownedCenters                    BowlingCenter[]                   @relation("CenterOwner")
   CenterMember                    CenterMember[]
   LeagueMatchupIndividualScore    LeagueMatchupIndividualScore[]
@@ -180,6 +182,7 @@ model BowlingCenter {
   managers       User[]          @relation("CenterManagers")
   bandConnection BandConnection?  @relation("CenterBandConnection")
   bandPosts      BandPost[]       @relation("CenterBandPosts")
+  trialApplications BowlingTrialApplication[]
 }
 
 model Team {
@@ -1623,4 +1626,80 @@ model MemberMissionProgress {
 
   @@unique([seasonId, memberId])
   @@index([teamId, seasonId, memberId])
+}
+
+
+model SecurityRateBucket {
+  keyHash   String   @id
+  scope     String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([expiresAt])
+}
+
+model CenterAdminInvite {
+  id             String    @id @default(cuid())
+  centerId       String
+  targetUserId   String
+  issuedByUserId String
+  tokenHash      String    @unique
+  expiresAt      DateTime
+  claimedAt      DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  trialApplication BowlingTrialApplication?
+  @@index([centerId, targetUserId])
+}
+
+model CenterAdminAccessRequest {
+  id                String    @id @default(cuid())
+  inviteId          String    @unique
+  centerId          String
+  applicantUserId   String
+  status            String    @default("PENDING")
+  expiresAt         DateTime
+  decidedAt         DateTime?
+  decidedByUserId   String?
+  createdAt         DateTime  @default(now())
+  @@index([centerId, status])
+}
+
+model SecurityAuditEvent {
+  id            String   @id @default(cuid())
+  action        String
+  actorUserId   String
+  centerId      String?
+  subjectUserId String?
+  createdAt     DateTime @default(now())
+  @@index([createdAt])
+}
+
+model BowlingTrialApplication {
+  id              String             @id @default(cuid())
+  applicantId     String
+  applicant       User               @relation("TrialApplicant", fields: [applicantId], references: [id], onDelete: Cascade)
+  centerName      String
+  centerNameKey   String
+  activeKey       String?            @unique
+  contactMethod   String
+  phone           String?
+  purpose         String
+  consentVersion  String
+  status          String             @default("PENDING")
+  createdAt       DateTime           @default(now())
+  reviewBy        DateTime
+  deleteAfter     DateTime
+  decidedAt       DateTime?
+  reviewerId      String?
+  reviewer        User?              @relation("TrialReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  centerId        String?
+  center          BowlingCenter?     @relation(fields: [centerId], references: [id], onDelete: SetNull)
+  inviteId        String?            @unique
+  invite          CenterAdminInvite? @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+
+  @@index([applicantId, createdAt])
+  @@index([status, createdAt])
+  @@index([centerNameKey, status])
+  @@index([deleteAfter])
 }

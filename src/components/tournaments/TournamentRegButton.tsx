@@ -31,10 +31,20 @@ export default function TournamentRegButton({ tournament, isRegistered, canJoin 
         Array(extraMemberCount).fill({ name: '', teamName: '', handicap: 0 })
     );
     const [agreed, setAgreed] = useState(false);
+    // Multi-group (조) EVENT: the bowler picks one group; each group is its own round.
+    const groupRounds: any[] = tournament.type === 'EVENT' && (tournament.leagueRounds?.length || 0) > 1
+        ? [...tournament.leagueRounds].sort((a: any, b: any) => a.roundNumber - b.roundNumber)
+        : [];
+    const [groupRoundId, setGroupRoundId] = useState('');
 
     const handleRegister = async () => {
         if (!agreed) {
             alert("참가비 미입금 시 자동 취소 항목에 동의해 주세요.");
+            return;
+        }
+
+        if (groupRounds.length > 0 && !groupRoundId) {
+            alert("참가할 조를 선택해 주세요.");
             return;
         }
 
@@ -55,7 +65,7 @@ export default function TournamentRegButton({ tournament, isRegistered, canJoin 
                 ...teamMembers.map(m => ({ ...m, isMe: false }))
             ];
 
-            const result = await registerForTournament(tournamentId, participants);
+            const result = await registerForTournament(tournamentId, participants, groupRoundId || undefined);
 
             if (result && result.success) {
                 alert("참가 신청이 완료되었습니다!");
@@ -118,6 +128,23 @@ export default function TournamentRegButton({ tournament, isRegistered, canJoin 
                         </div>
 
                         <div className="space-y-6 max-h-[60vh] overflow-y-auto px-1">
+                            {groupRounds.length > 0 && (
+                                <div className="flex flex-col gap-3">
+                                    <label htmlFor="event-group-round" className="text-lg font-black text-slate-700 dark:text-slate-300">참가할 조</label>
+                                    <select
+                                        id="event-group-round"
+                                        value={groupRoundId}
+                                        onChange={(e) => setGroupRoundId(e.target.value)}
+                                        className="w-full h-14 bg-slate-100 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl px-4 text-lg font-black focus:border-blue-600 outline-none"
+                                    >
+                                        <option value="">조를 선택해 주세요</option>
+                                        {groupRounds.map((r: any) => (
+                                            <option key={r.id} value={r.id}>{r.roundNumber}조</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
                             {/* My Info */}
                             <div className="flex flex-col gap-3">
                                 <label className="text-lg font-black text-slate-700 dark:text-slate-300">내 정보 (신청자)</label>
