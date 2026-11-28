@@ -48,7 +48,7 @@ export default async function ResultsPage({ params, searchParams }: any) {
                         <ManagementBackLink href={backUrl} />
                     </div>
 
-                    <PublicRecordIntro title={`${tournament.name} ${round.roundNumber}주차`} kind="round" base={`/centers/${centerId}/tournaments/${tournamentId}`}/>
+                    <PublicRecordIntro title={`${tournament.name} ${round.roundNumber}주차`} kind="round" trackPublicView={!isManager} shareTarget={{kind: 'round', centerId, tournamentId, roundId}} base={`/centers/${centerId}/tournaments/${tournamentId}`}/>
                     <LeagueRoundResultTabs
                         round={leagueData}
                         tournamentName={tournament.name}
@@ -72,7 +72,7 @@ export default async function ResultsPage({ params, searchParams }: any) {
                         <ManagementBackLink href={backUrl} />
                     </div>
 
-                    <PublicRecordIntro title={`${tournament.name} ${round.roundNumber}회차`} kind="round" base={`/centers/${centerId}/tournaments/${tournamentId}`}/>
+                    <PublicRecordIntro title={`${tournament.name} ${round.roundNumber}회차`} kind="round" trackPublicView={!isManager} shareTarget={{kind: 'round', centerId, tournamentId, roundId}} base={`/centers/${centerId}/tournaments/${tournamentId}`}/>
                     <RoundResultLeaderboard
                         data={resultsData}
                         title={tournament.name}

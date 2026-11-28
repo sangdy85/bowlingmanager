@@ -1,8 +1,13 @@
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { randomInt } from 'node:crypto';
+import { kingPerfectDefaultBankAccount } from '@/lib/operations-config.server';
 import { getEligibleCandidates } from '@/lib/lottery-ui';
 import { centerEnabled, convertedScore, defaultRules, ensure, integer, isKingPerfect, matchResults, monthlySchedule, prizeAmounts, qualificationRanking, round1Assignments, selectQualifiers, STAGES, validateRules, type Stage } from '@/lib/king-perfect/rules';
+
+function defaultOperationalRules() {
+  return { ...defaultRules(), bankAccount: kingPerfectDefaultBankAccount() };
+}
 
 const include = {
   tournament: { include: { center: { include: { managers: { select: { id: true } } } } } },
@@ -33,7 +38,7 @@ export async function createKingPerfect(actorId: string, centerId: string, name:
     const old = await tx.kingPerfectEdition.findUnique({ where: { id: requestKey }, include: { tournament: true } });
     if (old) { ensure(old.tournament.centerId === centerId && old.month === month && old.tournament.name === name.trim(), '동일 요청 키가 다른 생성에 사용되었습니다.'); return old.tournamentId; }
     const t = await tx.tournament.create({ data: { centerId, name: name.trim(), type: 'CUSTOM', settings: JSON.stringify({ customMode: 'KING_PERFECT', rulesVersion: 1 }), maxParticipants: 24, startDate: schedule.startsAt, endDate: schedule.startsAt,
-      kingPerfectEditions: { create: { id: requestKey, month, ...schedule, rules: JSON.stringify(defaultRules()), audits: { create: { requestKey, actorId, action: 'CREATE', reason: '킹퍼펙트 대회 생성', payload: '{}', before: '{}', after: JSON.stringify({ month, ...schedule }) } } } } } });
+      kingPerfectEditions: { create: { id: requestKey, month, ...schedule, rules: JSON.stringify(defaultOperationalRules()), audits: { create: { requestKey, actorId, action: 'CREATE', reason: '킹퍼펙트 대회 생성', payload: '{}', before: '{}', after: JSON.stringify({ month, ...schedule }) } } } } } });
     return t.id;
   });
 }
@@ -274,7 +279,7 @@ export async function executeKingPerfect(actorId: string, editionId: string, com
       }
       case 'NEW_EDITION': {
         const month = text(d,'month'); const schedule = monthlySchedule(month);
-        await tx.kingPerfectEdition.create({ data: { tournamentId: e.tournamentId, month, ...schedule, rules: JSON.stringify(defaultRules()) } }); break;
+        await tx.kingPerfectEdition.create({ data: { tournamentId: e.tournamentId, month, ...schedule, rules: JSON.stringify(defaultOperationalRules()) } }); break;
       }
       default: throw new Error('지원하지 않는 작업입니다.');
     }

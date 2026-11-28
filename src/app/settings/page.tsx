@@ -144,7 +144,7 @@ export default function SettingsPage() {
             {/* Bowling Center Registration Section */}
             <section className={`card ${styles.section}`}>
                 <div className={styles.sectionHeader}><h2 className={styles.sectionTitle}>볼링장 관리자 등록</h2></div>
-                <CenterRegistrationForm currentUserRole={session?.user?.role} />
+                <CenterRegistrationForm key={session?.user?.id} signedIn={!!session?.user?.id} currentUserRole={session?.user?.role} />
             </section>
 
             {/* Account Deletion Section */}

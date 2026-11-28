@@ -3,52 +3,18 @@
 import prisma from "@/lib/prisma";
 import { auth } from "@/auth";
 import { revalidatePath } from "next/cache";
+import { leaveManagedCenters } from "@/lib/admin-access-security";
 
-export async function joinCenterAsAdmin(formData: FormData) {
+export async function joinCenterAsAdmin(_formData: FormData) {
     const session = await auth();
     if (!session?.user?.id) throw new Error("Unauthorized");
-
-    const code = formData.get("code") as string;
-    if (!code) throw new Error("Code is required");
-
-    // Find center by code
-    const center = await prisma.bowlingCenter.findUnique({
-        where: { code: code.toUpperCase() },
-    });
-
-    if (!center) {
-        throw new Error("존재하지 않는 코드입니다.");
-    }
-
-    // Update user role and link to center as manager
-    await prisma.user.update({
-        where: { id: session.user.id },
-        data: {
-            role: 'CENTER_ADMIN',
-            managedCenters: {
-                connect: { id: center.id }
-            }
-        }
-    });
-
-    revalidatePath("/settings");
-    return { success: true };
+    throw new Error("관리자 연결 보안 전환 중입니다. 기존 관리자 권한은 유지됩니다. 최고 관리자에게 문의해주세요.");
 }
 
 export async function leaveCenter() {
     const session = await auth();
     if (!session?.user?.id) throw new Error("Unauthorized");
-
-    await prisma.user.update({
-        where: { id: session.user.id },
-        data: {
-            role: 'USER',
-            managedCenters: {
-                set: [] // Disconnect all managed centers
-            }
-        }
-    });
-
+    await leaveManagedCenters(session.user.id);
     revalidatePath("/settings");
     return { success: true };
 }

@@ -1,0 +1,14 @@
+.settingsButton { color: var(--primary, #087e70); font: inherit; text-decoration: underline; text-underline-offset: 3px; background: transparent; border: 0; cursor: pointer; padding: 3px 0; }
+.backdrop { position: fixed; inset: 0; background: #10283e80; z-index: 10000; display: grid; place-items: center; padding: 20px; }
+.dialog { box-sizing: border-box; width: min(100%, 520px); max-height: calc(100dvh - 40px); overflow: auto; background: #fff; color: #10283e; border: 1px solid #cddbe9; border-radius: 20px; box-shadow: 0 24px 80px #10283e40; padding: 28px; line-height: 1.8; }
+.dialog h2 { font-size: 22px; line-height: 1.4; margin: 0 0 12px; }
+.dialog p { margin: 12px 0; font-size: 14px; }
+.status { background: #f2f5fa; border-radius: 10px; padding: 12px; font-size: 13px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+.actions button { flex: 1; min-height: 44px; padding: 10px 16px; border-radius: 10px; border: 1px solid #9cafc5; background: #fff; color: #10283e; font: inherit; font-weight: 700; cursor: pointer; }
+.actions .accept { background: #087e70; border-color: #087e70; color: #fff; }
+.close { display: block; margin: 16px 0 0 auto; border: 0; padding: 8px; font: inherit; color: #526b83; background: transparent; cursor: pointer; }
+.dialog a { color: #087e70; text-decoration: underline; }
+.dialog :is(button,a):focus-visible,.settingsButton:focus-visible { outline: 3px solid #159eec; outline-offset: 3px; }
+.frame { display: none; }
+@media(max-width: 480px) { .backdrop { padding: 12px; } .dialog { padding: 22px 18px; border-radius: 16px; max-height: calc(100dvh - 24px); } .actions { flex-direction: column; } }

@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import AnalyticsSettingsButton from '@/components/analytics/AnalyticsSettingsButton';
+import { analyticsConfig } from '@/lib/analytics-policy';
 import styles from '@/components/public/Public.module.css';
 import PublicNav from '@/components/public/PublicNav';
 import { ADS_EXECUTION_ENABLED, PUBLIC_ORIGIN } from '@/lib/public-web';
@@ -23,6 +25,21 @@ export default function PrivacyPolicy() {
       </div>
 
       <section className="space-y-8 text-sm leading-relaxed text-slate-700">
+        <div id="analytics" className="rounded-2xl border border-slate-200 bg-slate-50 p-6 scroll-mt-24">
+          <h2 className="text-xl font-bold mb-3">선택적 방문 분석 안내</h2>
+          <p>{analyticsConfig().enabled ? 'Google Analytics 4는 이 브라우저에서 동의한 경우에만 공개 페이지 방문과 회원가입·무료 체험 신청의 시작 및 완료 통계를 분석합니다.' : '현재 Google Analytics 4 방문 분석은 비활성화 상태입니다. 분석 스크립트를 로드하거나 Google로 방문 분석 데이터를 보내지 않습니다.'}</p>
+          <p>분석을 활성화하는 경우에도 동의 전에는 Google 분석 스크립트를 불러오지 않습니다. 동의하지 않거나 철회해도 로그인·회원가입·경기 운영 기능은 그대로 이용할 수 있습니다.</p>
+          <p>동의 시 공개 페이지 유형, 방문 시간 등 방문 통계와 Google 분석용 브라우저·기기 정보 및 분석 쿠키의 익명 식별자가 Google에 전달될 수 있습니다. 회원·센터·대회 ID, 이름·이메일·연락처, 점수표, 인증·공유 토큰, URL 검색값·이전 페이지 주소는 분석에 전달하지 않습니다. 서버 접속 로그와 경기 기록 집계는 이 선택적 분석과 별개입니다.</p>
+          <p>분석 동의 선택은 이 브라우저의 로컬 저장소에 최대 180일 저장됩니다. 철회하면 분석 화면과 추가 측정을 중단하고 이 서비스의 해당 GA4 쿠키를 삭제합니다. 이미 전송한 정보의 소급 삭제를 뜻하지는 않습니다.</p>
+          <p>실제 수집을 시작하기 전에 운영자는 Google 처리 지역·국외 이전 안내, 보관 기간, 계정 설정과 문의·삭제 요청 절차를 확정해 이 고지를 보완해야 합니다.</p>
+          <AnalyticsSettingsButton />
+        </div>
+        <div id="bowling-trial" className="rounded-2xl border border-slate-200 bg-slate-50 p-6 scroll-mt-24">
+          <h2 className="text-xl font-bold mb-3">볼링장 무료 체험 신청 정보</h2>
+          <p>체험 신청 검토, 담당자 확인, 진행 안내를 위해 계정과 신청을 연결하고 볼링장 이름, 운영 목적, 선택한 연락 방법을 보관합니다. 계정 이메일을 선택하면 인증된 기존 이메일을 사용합니다. 전화를 선택하면 입력한 전화번호를 신청에 보관합니다.</p>
+          <p>최고 관리자만 연락처와 신청 내용을 검토합니다. 동의하지 않으면 체험 신청을 접수할 수 없습니다. 다른 서비스는 계속 이용할 수 있습니다.</p>
+          <p>신청은 접수일로부터 90일 보관합니다. 로그인 후 <Link href="/trial/apply">내 신청 상태</Link>에서 직접 삭제할 수 있습니다. 별도로 발급된 관리자 초대와 관리자 연결은 관리자 초대·승인 절차에서 관리됩니다.</p>
+        </div>
         <div>
           <h3 className="text-lg font-extrabold text-slate-900 mb-3 border-l-4 border-blue-600 pl-3">
             1. 수집하는 개인정보 항목 및 수집 방법

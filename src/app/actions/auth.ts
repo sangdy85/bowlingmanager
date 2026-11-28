@@ -107,6 +107,9 @@ export async function register(prevState: string | undefined, formData: FormData
             }
         });
 
+        if (process.env.GA4_ENABLED === "true") {
+            await import("@/lib/signup-analytics.server").then(module => module.markSignupComplete()).catch(() => {});
+        }
         return redirect("/login?message=registered");
     } catch (error: any) {
         if (error.digest?.startsWith("NEXT_REDIRECT")) throw error;

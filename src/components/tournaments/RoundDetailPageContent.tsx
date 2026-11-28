@@ -22,7 +22,7 @@ import { calculateGameLaneAssignments } from '@/lib/lane-movement';
 import styles from './RoundDetailManagement.module.css';
 import ui from './ManagementUI.module.css';
 import RoundLuckyDrawTab from './RoundLuckyDrawTab';
-import { getRoundFinalResults } from '@/lib/round-final-results';
+import { combineEventGroupResults, getRoundFinalResults } from '@/lib/round-final-results';
 import LuckyDrawWinners from './LuckyDrawWinners';
 import resultStyles from './ResultVisibility.module.css';
 import BandPublishStatus from './BandPublishStatus';
@@ -1228,14 +1228,25 @@ function RoundFinalResultsTab({ round, isManager }: { round: any, isManager: boo
             />
         );
     }
-    const { sortedResults, settings, gameCount, isTeamEvent } = getRoundFinalResults(round);
+    const parsedSettings = round.tournament?.settings ? JSON.parse(round.tournament.settings) : {};
+    const isEvent = round.tournament?.type === 'EVENT';
+    const eventRounds = isEvent ? (round.tournament.rounds || []).filter((item: any) => item.participants).map((item: any) => ({
+        ...item,
+        tournament: { type: 'EVENT', settings: round.tournament.settings, maxParticipants: round.tournament.maxParticipants },
+    })) : [];
+    const groupCount = Math.max(Number(parsedSettings.groupCount) || 1, eventRounds.length);
+    const rankingPolicy = parsedSettings.rankingPolicy || 'DEDUP_BEST';
+    const combined = isEvent && eventRounds.length > 0
+        ? combineEventGroupResults(eventRounds, rankingPolicy, groupCount)
+        : getRoundFinalResults(round);
+    const { sortedResults, gameCount, isTeamEvent } = combined;
+    const settings = parsedSettings;
 
     const handleExcelDownload = async () => {
         const workbook = new ExcelJS.Workbook();
         const worksheet = workbook.addWorksheet('최종결과');
 
         // 1. Add Title
-        const isEvent = round.tournament.type === 'EVENT';
         const titleRowValue = isEvent
             ? `${round.tournament.name} 최종 결과`
             : `${round.tournament.name} ${round.roundNumber}회차 결과`;
@@ -1289,7 +1300,7 @@ function RoundFinalResultsTab({ round, isManager }: { round: any, isManager: boo
             const rank = index + 1;
             const isFemaleChamp = res.isFemaleChamp;
 
-            const rowData: any[] = [rank, res.team, res.name];
+            const rowData: any[] = [rank, isEvent && groupCount > 1 ? `${res.groupNumber}조` : res.team, res.name];
             res.scores.forEach((s: number) => {
                 rowData.push(s > 0 ? (res.isTeam ? s : Math.min(s + res.handicapEach, 300)) : '');
             });
@@ -1485,7 +1496,7 @@ function RoundFinalResultsTab({ round, isManager }: { round: any, isManager: boo
                                     width: `${colWidths.team}px`,
                                     minWidth: `${colWidths.team}px`,
                                     maxWidth: isMobile ? 'none' : `${colWidths.team}px`
-                                }}>{res.team}</td>
+                                }}>{isEvent && groupCount > 1 ? `${res.groupNumber}조` : res.team}</td>
                                 <td style={{
                                     border: '1px solid black',
                                     textAlign: 'center',
@@ -1643,6 +1654,17 @@ function RoundFinalResultsTab({ round, isManager }: { round: any, isManager: boo
                                 <h2 style={{ textAlign: 'center', fontSize: isMobile ? '18px' : '22px', fontWeight: '900', lineHeight: '1.3', color: '#0f172a', margin: '0' }}>
                                     {round.tournament.type === 'EVENT' ? round.tournament.name : `${round.tournament.name} ${round.roundNumber}회차`} 결과 {totalPages > 1 ? `(${pageIndex + 1}/${totalPages} 페이지)` : ''}
                                 </h2>
+                                {pageIndex === 0 && isEvent && groupCount > 1 && (
+                                    <p style={{ margin: '8px 0 0', fontSize: '12px', fontWeight: 700, color: '#334155' }}>
+                                        {groupCount}개 조 통합 순위 · {rankingPolicy === 'DEDUP_BEST'
+                                            ? '중복 참가자는 최고 점수 1개만 반영'
+                                            : rankingPolicy === 'DEDUP_IF_ALL_GROUPS'
+                                                ? '모든 조 참가자만 최고 점수 1개 반영'
+                                                : rankingPolicy === 'TOP3_UNIQUE'
+                                                    ? '1~3위는 참가자를 중복 없이 선정'
+                                                    : '조별 기록을 중복 제거 없이 모두 반영'}
+                                    </p>
+                                )}
                                 {pageIndex === 0 && (
                                     <div style={{
                                         position: 'absolute',
@@ -2222,6 +2244,8 @@ export default function RoundDetailPageContent({
         ...(isManager && ['CHAMP', 'EVENT'].includes(round.tournament.type) ? [{ id: 'luckyDraw', label: '행운권', description: '당첨자 추첨', icon: '♧' }] : []),
         ...(isManager && round.tournament.type === 'CHAMP' ? [{ id: 'points', label: '포인트', description: '누적 현황', icon: '▲' }] : []),
     ];
+    const eventGroupRounds = [...(round.tournament?.rounds || [])].sort((a: any, b: any) => a.roundNumber - b.roundNumber);
+    const showEventGroupLinks = isManager && round.tournament?.type === 'EVENT' && eventGroupRounds.length > 1;
 
     const refresh = () => {
         router.refresh();
@@ -2378,6 +2402,44 @@ export default function RoundDetailPageContent({
                     </>
                 )
             }
+
+            {showEventGroupLinks && (
+                <section className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4 sm:p-6" aria-label="조별 이벤트 관리">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 className="text-lg font-black text-slate-900">조별 경기 관리</h2>
+                            <p className="mt-1 text-sm text-slate-600">각 조의 참가자, 레인, 점수와 사이드 게임을 여기서 바로 이동해 관리하세요.</p>
+                        </div>
+                        <Link
+                            href={`/centers/${round.tournament.centerId}/tournaments/${round.tournament.id}/rounds/${eventGroupRounds[0].id}?tab=finalResults`}
+                            className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800"
+                        >
+                            통합 최종 순위
+                        </Link>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {eventGroupRounds.flatMap((groupRound: any, index: number) => {
+                            const groupNumber = groupRound.roundNumber || index + 1;
+                            const base = `/centers/${round.tournament.centerId}/tournaments/${round.tournament.id}/rounds/${groupRound.id}`;
+                            return [
+                                { label: `${groupNumber}조 참가자`, tab: 'participants', icon: '👥' },
+                                { label: `${groupNumber}조 레인 배정`, tab: 'lanes', icon: '🎳' },
+                                { label: `${groupNumber}조 점수 입력`, tab: 'scoring', icon: '📝' },
+                                { label: `${groupNumber}조 사이드`, tab: 'sideGame', icon: '🎯' },
+                            ].map(item => (
+                                <Link
+                                    key={`${groupRound.id}-${item.tab}`}
+                                    href={`${base}?tab=${item.tab}`}
+                                    aria-current={groupRound.id === round.id && activeTab === item.tab ? 'page' : undefined}
+                                    className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-indigo-100 bg-white px-2 py-3 text-center text-xs font-black text-slate-800 shadow-sm hover:border-indigo-400 hover:bg-indigo-100 sm:text-sm"
+                                >
+                                    <span aria-hidden="true">{item.icon}</span>{item.label}
+                                </Link>
+                            ));
+                        })}
+                    </div>
+                </section>
+            )}
 
             <div className={styles.contentPanel}>
                 {/* Simplified Result View for CHAMP Members in Closed Rounds */}

@@ -80,6 +80,9 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
                             role: "USER"
                         }
                     });
+                    if (process.env.GA4_ENABLED === "true") {
+                        await import("@/lib/signup-analytics.server").then(module => module.markSignupComplete()).catch(() => {});
+                    }
                 } else {
                     if (!existingUser.emailVerified) {
                         await prisma.user.update({
@@ -99,7 +102,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
             }
             return session;
         },
-        async jwt({ token, user, trigger, session, account }) {
+        async jwt({ token, user, account }) {
             if (user) {
                 token.provider = account?.provider || "credentials";
                 if (account && (account.provider === "google" || account.provider === "naver")) {
@@ -112,14 +115,19 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
                         token.role = dbUser.role;
                     }
                 } else {
+                    token.sub = user.id;
                     token.id = user.id;
                     token.role = (user as any).role;
                 }
             }
-            // Handle manual session update (role change)
-            if (trigger === "update" && session?.role) {
-                token.role = session.role;
-            }
+            // Never trust client session data or a stale signed role claim.
+            // Recheck persisted authority on every session read, including demotion.
+            if (!token.sub) return null;
+            const currentUser = await prisma.user.findUnique({
+                where: { id: token.sub }, select: { role: true },
+            });
+            if (!currentUser) return null;
+            token.role = currentUser.role;
             return token;
         },
     },
