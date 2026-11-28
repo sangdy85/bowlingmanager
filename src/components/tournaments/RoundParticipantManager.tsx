@@ -9,6 +9,7 @@ import { useState, useMemo, useRef, useEffect, useId } from 'react';
 import { getParticipantSearchIds } from '@/lib/participant-search';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { entryGroupLabel } from '@/lib/round-capacity';
 import { updatePaymentStatus, deleteRegistration, removeFromRound, manualRegister, updateRegistration, updateRoundLanes, searchPlayers, bulkRegisterParticipants, updateEntryGroupId, autoAssignEntryGroups, updateSingleRegistrationGroup, checkAndCancelUnpaidRegistrations } from '@/app/actions/round-actions';
 import { formatLane } from '@/lib/tournament-utils';
 import { saveAs } from 'file-saver';
@@ -813,7 +814,7 @@ export default function RoundParticipantManager({
                                                     </div>
                                                     {!isIndividualMode && reg.entryGroupId && (
                                                         <span className="text-[9px] bg-slate-800 text-white px-1.5 py-0.5 rounded leading-none">
-                                                            조: {reg.entryGroupId.replace('group_', '')}
+                                                            조: {entryGroupLabel(reg.entryGroupId) ?? '직접 지정'}
                                                         </span>
                                                     )}
                                                 </div>

@@ -1,24 +1,16 @@
-// Extracted verbatim from RoundFinalResultsTab; scoring and tie-break rules are unchanged.
+// Extracted from RoundFinalResultsTab; scoring and tie-break rules are unchanged.
+import { entryGroupLabel, getRoundMaxParticipants, getWaitlistedRegistrationIds } from './round-capacity';
+
 export function getRoundFinalResults(round: any) {
     const settings = round.tournament?.settings ? JSON.parse(round.tournament.settings) : {};
     const gameCount = settings.gameCount || 3;
     const isEvent = round.tournament?.type === 'EVENT';
-    const maxParticipants = settings.roundMaxParticipants?.[round.roundNumber] ?? round.tournament?.maxParticipants ?? settings.maxParticipants ?? 0;
+    const maxParticipants = getRoundMaxParticipants(round, settings);
 
-    // Identify waitlisted participants to exclude from results
-    // We strictly apply this only for EVENT tournaments to prevent missing data in CHAMP rounds
-    const waitlistedRegIds = new Set(
-        ((isEvent || round.tournament?.type === 'CHAMP') && maxParticipants > 0)
-            ? [...round.participants]
-                .sort((a, b) => {
-                    const dateA = new Date(a.createdAt || 0).getTime();
-                    const dateB = new Date(b.createdAt || 0).getTime();
-                    return dateA - dateB;
-                })
-                .slice(maxParticipants)
-                .map(p => p.registrationId)
-            : []
-    );
+    // Identify waitlisted participants to exclude from results (EVENT and CHAMP rounds only)
+    const waitlistedRegIds = (isEvent || round.tournament?.type === 'CHAMP')
+        ? getWaitlistedRegistrationIds(round.participants, maxParticipants)
+        : new Set<string>();
 
     // 1. Prepare and Sort Data
     const gameMode = settings.gameMode || 'INDIVIDUAL';
@@ -34,8 +26,10 @@ export function getRoundFinalResults(round: any) {
             .forEach((p: any) => {
                 const groupId = p.registration.entryGroupId || p.id; // Fallback to p.id if no group
                 if (!groups[groupId]) {
-                    const groupNamePart = p.registration.entryGroupId?.includes('_name_') ? p.registration.entryGroupId.split('_name_')[1] : null;
-                    const groupNumPart = p.registration.entryGroupId?.startsWith('group_') ? p.registration.entryGroupId.replace('group_', '') : null;
+                    // Manual groups without a name have a generated id, so they get an ordinal label instead.
+                    const label = p.registration.entryGroupId
+                        ? (entryGroupLabel(p.registration.entryGroupId) ?? `조 ${Object.keys(groups).length + 1}`)
+                        : null;
 
                     groups[groupId] = {
                         id: groupId,
@@ -44,8 +38,9 @@ export function getRoundFinalResults(round: any) {
                         totalRaw: 0,
                         totalHandicap: 0,
                         gameScores: new Array(gameCount).fill(0),
-                        teamName: groupNamePart || (groupNumPart ? `조: ${groupNumPart}` : (p.registration.guestTeamName ?? p.registration.team?.name) || '팀'),
-                        handicapSum: 0
+                        teamName: label || (p.registration.guestTeamName ?? p.registration.team?.name) || '팀',
+                        handicapSum: 0,
+                        scratchTotal: 0,
                     };
                 }
                 const pScores = round.individualScores.filter((s: any) => s.registrationId === p.registrationId);
@@ -56,6 +51,7 @@ export function getRoundFinalResults(round: any) {
                     if (s > 0) {
                         const capped = Math.min(s + handicap, 300);
                         groups[groupId].gameScores[g - 1] += capped;
+                        groups[groupId].scratchTotal += s;
                         pTotalCapped += capped;
                     }
                 }
@@ -75,7 +71,8 @@ export function getRoundFinalResults(round: any) {
                 scores: g.gameScores,
                 total: g.totalRaw, // totalRaw now contains capped sum
                 handicapEach: g.handicapSum,
-                totalHandicap: g.handicapSum * validScores.length,
+                // Handicap actually applied (only games a member bowled, after the 300 cap), so the scratch tie-break is exact.
+                totalHandicap: g.totalRaw - g.scratchTotal,
                 hiLow: hiLow,
                 isTeam: true,
                 registrationIds: g.registrationIds
