@@ -23,6 +23,7 @@ import styles from './RoundDetailManagement.module.css';
 import ui from './ManagementUI.module.css';
 import RoundLuckyDrawTab from './RoundLuckyDrawTab';
 import { getRoundFinalResults } from '@/lib/round-final-results';
+import { entryGroupLabel } from '@/lib/round-capacity';
 import LuckyDrawWinners from './LuckyDrawWinners';
 import resultStyles from './ResultVisibility.module.css';
 import BandPublishStatus from './BandPublishStatus';
@@ -687,7 +688,7 @@ function RoundLanesTab({ round, onUpdate, isManager }: { round: any, onUpdate: (
                                                     <span>{p.registration.guestName ?? p.registration.user?.name}</span>
                                                     {!isIndividualMode && p.registration.entryGroupId && (
                                                         <span className="text-[9px] bg-slate-100 text-slate-500 px-1 py-0.5 rounded">
-                                                            조: {p.registration.entryGroupId.replace('group_', '').includes('_name_') ? p.registration.entryGroupId.split('_name_')[1] : p.registration.entryGroupId.replace('group_', '')}
+                                                            조: {entryGroupLabel(p.registration.entryGroupId) ?? '직접 지정'}
                                                         </span>
                                                     )}
                                                     {((p.registration.guestTeamName ?? p.registration.team?.name)) && !p.registration.entryGroupId && (
@@ -1016,7 +1017,7 @@ function RoundScoringTab({ round, onUpdate }: { round: any, onUpdate: () => void
                                             <span className={isWaitlisted ? 'text-gray-400' : ''}>{p.registration.user?.name || p.registration.guestName}</span>
                                             {isTeamEvent && groupId && (
                                                 <span className="text-[9px] bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded leading-none mt-0.5">
-                                                    조: {groupId.replace('group_', '').includes('_name_') ? groupId.split('_name_')[1] : groupId.replace('group_', '')}
+                                                    조: {entryGroupLabel(groupId) ?? '직접 지정'}
                                                 </span>
                                             )}
                                         </div>

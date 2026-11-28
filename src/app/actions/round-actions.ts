@@ -8,6 +8,7 @@ import { verifyCenterAdmin, verifyRegistrationAdmin, verifyRoundAdmin } from "@/
 import { formatLane, parseKSTDate } from "@/lib/tournament-utils";
 import { updateTournamentBasicInfo } from "./tournament-center";
 import { canAutoCancelUnpaidRound, unpaidRoundEntryDeadline } from "@/lib/round-unpaid-cancellation";
+import { entryGroupNumber, getRoundMaxParticipants, getWaitlistedRegistrationIds } from "@/lib/round-capacity";
 
 // Helper to get tournament info for revalidation
 async function getTournamentInfo(roundId: string) {
@@ -183,11 +184,12 @@ export async function updateRoundParticipants(roundId: string, registrationIds: 
 
 // 2-1. Update Entry Group ID (Explicit Grouping for Event Tournaments)
 export async function updateEntryGroupId(roundId: string, registrationIds: string[], groupId: string | null) {
-    await verifyRoundAdmin(roundId);
+    const { tournamentId } = await verifyRoundAdmin(roundId);
     try {
         if (registrationIds.length > 0) {
+            // Only registrations of this round's tournament; ids from another tournament are ignored.
             await prisma.tournamentRegistration.updateMany({
-                where: { id: { in: registrationIds } },
+                where: { id: { in: registrationIds }, tournamentId },
                 data: { entryGroupId: groupId }
             });
         }
@@ -721,16 +723,11 @@ export async function autoAssignRemaining(roundId: string) {
         const teamSize = gameMode.startsWith('TEAM_') ? parseInt(gameMode.split('_')[1]) : 1;
 
         // 2. Fetch all participants of this round, sorted by registration date to establish "sequence"
-        const maxParticipants = round.tournament.maxParticipants || settings.maxParticipants || 0;
+        const maxParticipants = getRoundMaxParticipants(round, settings);
         const allParticipants = [...round.participants].sort((a: any, b: any) =>
             new Date(a.createdAt).valueOf() - new Date(b.createdAt).valueOf()
         );
-
-        const waitlistedRegIds = new Set(
-            allParticipants
-                .filter((_, idx) => maxParticipants > 0 && idx + 1 > maxParticipants)
-                .map(p => p.registrationId)
-        );
+        const waitlistedRegIds = getWaitlistedRegistrationIds(allParticipants, maxParticipants);
 
         const laneConfig = round.laneConfig ? JSON.parse(round.laneConfig) : {};
         const assignedParticipants = round.participants.filter((p: any) => p.lane);
@@ -805,10 +802,15 @@ export async function autoAssignRemaining(roundId: string) {
             members.forEach(m => groupedParticipantIds.add(m.id));
         });
 
-        // 3b. Group remaining by sequence (Excluding waitlisted)
+        // 3b. Group remaining by sequence (Excluding waitlisted). These groups are saved below so the
+        // ranking sums the same members who shared a lane, instead of ranking each of them alone.
         const remainingParticipants = matchableParticipants.filter(p => !groupedParticipantIds.has(p.id));
+        const sequenceGroups: { registrationIds: string[]; groupId: string }[] = [];
+        let nextGroupNumber = Math.max(0, ...Array.from(explicitGroups.keys()).map(id => entryGroupNumber(id) ?? 0)) + 1;
         for (let i = 0; i < remainingParticipants.length; i += teamSize) {
-            groups.push(remainingParticipants.slice(i, i + teamSize));
+            const members = remainingParticipants.slice(i, i + teamSize);
+            groups.push(members);
+            if (teamSize > 1) sequenceGroups.push({ registrationIds: members.map(m => m.registrationId), groupId: `group_${nextGroupNumber++}` });
         }
 
         // 4. Filter groups that have unassigned members
@@ -891,15 +893,19 @@ export async function autoAssignRemaining(roundId: string) {
         }
 
         // Apply assignments
-        await prisma.$transaction(
-            assignments.map(a =>
+        await prisma.$transaction([
+            ...assignments.map(a =>
                 prisma.$executeRaw`
                     UPDATE "RoundParticipant"
                     SET "lane" = ${a.lane}, "isManual" = ${false}
                     WHERE "id" = ${a.id}
                 `
-            )
-        );
+            ),
+            ...sequenceGroups.map(g => prisma.tournamentRegistration.updateMany({
+                where: { id: { in: g.registrationIds }, tournamentId: round.tournamentId, entryGroupId: null },
+                data: { entryGroupId: g.groupId },
+            })),
+        ]);
 
         const info = await getTournamentInfo(roundId);
         if (info) revalidatePath(`/centers/${info.centerId}/tournaments/${info.tournamentId}/rounds/${roundId}`);
@@ -944,7 +950,7 @@ export async function drawLane(roundId: string, registrationId: string) {
 
         // --- Waitlist Check ---
         const settings = round.tournament.settings ? JSON.parse(round.tournament.settings) : {};
-        const maxParticipants = round.tournament.maxParticipants || settings.maxParticipants || 0;
+        const maxParticipants = getRoundMaxParticipants(round, settings);
         const allParticipantsSorted = [...round.participants].sort((a: any, b: any) =>
             new Date(a.createdAt).valueOf() - new Date(b.createdAt).valueOf()
         );
@@ -1557,8 +1563,12 @@ export async function autoAssignEntryGroups(roundId: string, teamSize: number) {
         });
 
         if (!round) throw new Error("라운드를 찾을 수 없습니다.");
+        if (!Number.isInteger(teamSize) || teamSize < 1) throw new Error("조 인원 수를 확인해주세요.");
 
-        const participants = round.participants;
+        // Waitlisted players are not part of any group until a spot opens.
+        const settings = round.tournament.settings ? JSON.parse(round.tournament.settings) : {};
+        const waitlistedRegIds = getWaitlistedRegistrationIds(round.participants, getRoundMaxParticipants(round, settings));
+        const participants = round.participants.filter(p => !waitlistedRegIds.has(p.registrationId));
         const updates = [];
 
         for (let i = 0; i < participants.length; i++) {
@@ -1570,6 +1580,12 @@ export async function autoAssignEntryGroups(roundId: string, teamSize: number) {
                     data: { entryGroupId: groupId }
                 })
             );
+        }
+        if (waitlistedRegIds.size > 0) {
+            updates.push(prisma.tournamentRegistration.updateMany({
+                where: { id: { in: Array.from(waitlistedRegIds) }, tournamentId: round.tournamentId },
+                data: { entryGroupId: null },
+            }));
         }
 
         await prisma.$transaction(updates);

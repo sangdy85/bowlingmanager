@@ -7,7 +7,8 @@ function load(name) {
     const source = fs.readFileSync(path.join(__dirname, '../src/lib', name + '.ts'), 'utf8');
     const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
     const module = { exports: {} };
-    new Function('require', 'module', 'exports', code)(require, module, module.exports);
+    const localRequire = id => id.startsWith('./') ? load(id.slice(2)) : require(id);
+    new Function('require', 'module', 'exports', code)(localRequire, module, module.exports);
     return module.exports;
 }
 const { getEligibleCandidates, getPrizeWinnerRegistrationIds, getSpinRotation, randomCandidateIndex } = load('lottery-ui');
