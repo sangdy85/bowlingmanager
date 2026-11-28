@@ -24,6 +24,8 @@ interface RoundParticipantManagerProps {
     maxParticipants: number;
     isEvent?: boolean;
     hideRoundTabs?: boolean;
+    /** Multi-group (조) EVENT: show one tab per group so every group's list and lanes can be seen. */
+    showGroupTabs?: boolean;
     currentUserId?: string | null;
     centerId: string;
     tournamentType?: string;
@@ -39,6 +41,7 @@ export default function RoundParticipantManager({
     maxParticipants,
     isEvent,
     hideRoundTabs,
+    showGroupTabs = false,
     currentUserId,
     centerId,
     tournamentType,
@@ -510,7 +513,7 @@ export default function RoundParticipantManager({
     return (
         <div className={ui.surface}>
             {/* Round Selection Tabs */}
-            {!hideRoundTabs && (
+            {(!hideRoundTabs || showGroupTabs) && (
                 <div className="flex flex-wrap gap-2 pb-2 border-b-2 border-primary/10">
                     {rounds.map((r) => {
                         const isActive = r.id === selectedRoundId;
@@ -523,7 +526,7 @@ export default function RoundParticipantManager({
                                     : 'bg-secondary/5 text-secondary-foreground hover:bg-secondary/20 shadow-none'
                                     }`}
                             >
-                                {tournamentType === 'EVENT' ? '참가 명단' : `${r.roundNumber}회차 명단`}
+                                {showGroupTabs ? `${r.roundNumber}조 명단` : tournamentType === 'EVENT' ? '참가 명단' : `${r.roundNumber}회차 명단`}
                             </button>
                         );
                     })}
@@ -536,7 +539,9 @@ export default function RoundParticipantManager({
                     {(!hideRoundTabs || isManager) && (
                         <h3 className={ui.title}>
                             {isManager ? (isEvent ? '참가자 명단' : '참가자 명단 관리') : '참가자 명단'}
-                            {tournamentType !== 'EVENT' && (
+                            {showGroupTabs ? (
+                                <span className="text-primary text-base ml-2">({selectedRound?.roundNumber}조)</span>
+                            ) : tournamentType !== 'EVENT' && (
                                 <span className="text-primary text-base ml-2">({selectedRound?.roundNumber}회차)</span>
                             )}
                         </h3>
