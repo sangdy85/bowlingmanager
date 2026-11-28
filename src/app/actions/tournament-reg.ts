@@ -110,6 +110,13 @@ export async function registerForTournament(tournamentId: string, participants: 
                         });
                         if (inRound) throw new Error("이미 해당 회차에 신청하셨습니다.");
                     }
+                    // A multi-group EVENT allows entering several groups, one sign-up per group.
+                    if (tournament.type === 'EVENT' && tournament.leagueRounds.length > 1) {
+                        const inGroup = await tx.roundParticipant.findUnique({
+                            where: { roundId_registrationId: { roundId: eventRoundIds[0], registrationId } }
+                        });
+                        if (inGroup) throw new Error("이미 해당 조에 신청하셨습니다.");
+                    }
                 } else {
                     const centerMember = await tx.centerMember.findUnique({
                         where: {
@@ -186,7 +193,7 @@ export async function registerForTournament(tournamentId: string, participants: 
     };
 }
 
-export async function cancelRegistration(tournamentId: string) {
+export async function cancelRegistration(tournamentId: string, groupRoundId?: string) {
     const session = await auth();
     if (!session?.user?.id) throw new Error("Unauthorized");
 
@@ -232,6 +239,22 @@ export async function cancelRegistration(tournamentId: string) {
                 // If this was the ONLY round participant for this registration across ALL rounds,
                 // we COULD delete the registration too, but keeping it for history/center settings is safer.
                 // For now, just removing from round is the goal.
+            }
+        }
+    } else if (tournament.type === 'EVENT' && tournament.leagueRounds.length > 1 && groupRoundId) {
+        // Multi-group EVENT: leave only the chosen group; the sign-up goes away with the last group.
+        if (!tournament.leagueRounds.some(r => r.id === groupRoundId)) throw new Error("취소할 조를 확인해 주세요.");
+        const registration = await prisma.tournamentRegistration.findUnique({
+            where: { tournamentId_userId: { tournamentId, userId: session.user.id } },
+            include: { roundParticipations: { select: { roundId: true } } }
+        });
+        if (registration) {
+            const others = registration.roundParticipations.filter(p => p.roundId !== groupRoundId);
+            if (others.length === 0) {
+                await prisma.tournamentRegistration.delete({ where: { id: registration.id } });
+            } else {
+                await prisma.roundParticipant.deleteMany({ where: { roundId: groupRoundId, registrationId: registration.id } });
+                await prisma.tournamentScore.deleteMany({ where: { roundId: groupRoundId, registrationId: registration.id } });
             }
         }
     } else {

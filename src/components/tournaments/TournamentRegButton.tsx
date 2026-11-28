@@ -7,6 +7,7 @@ interface RegButtonProps {
     tournament: any;
     isRegistered: boolean;
     canJoin: boolean;
+    currentUserId?: string;
 }
 
 interface TeamMember {
@@ -15,7 +16,7 @@ interface TeamMember {
     handicap: number;
 }
 
-export default function TournamentRegButton({ tournament, isRegistered, canJoin }: RegButtonProps) {
+export default function TournamentRegButton({ tournament, isRegistered, canJoin, currentUserId }: RegButtonProps) {
     const tournamentId = tournament.id;
     const settings = tournament.settings ? JSON.parse(tournament.settings) : {};
     const gameMode = settings.gameMode || 'INDIVIDUAL';
@@ -36,6 +37,9 @@ export default function TournamentRegButton({ tournament, isRegistered, canJoin 
         ? [...tournament.leagueRounds].sort((a: any, b: any) => a.roundNumber - b.roundNumber)
         : [];
     const [groupRoundId, setGroupRoundId] = useState('');
+    // Entering several groups is allowed, so a bowler can add or cancel one group at a time.
+    const joinedGroups = groupRounds.filter((r: any) => currentUserId && (r.participants || []).some((p: any) => p.registration?.userId === currentUserId));
+    const openGroups = groupRounds.filter((r: any) => !joinedGroups.includes(r));
 
     const handleRegister = async () => {
         if (!agreed) {
@@ -78,11 +82,11 @@ export default function TournamentRegButton({ tournament, isRegistered, canJoin 
         }
     };
 
-    const handleCancel = async () => {
-        if (!confirm("참가 신청을 취소하시겠습니까?")) return;
+    const handleCancel = async (groupRound?: any) => {
+        if (!confirm(groupRound ? `${groupRound.roundNumber}조 참가 신청을 취소하시겠습니까?` : "참가 신청을 취소하시겠습니까?")) return;
         setLoading(true);
         try {
-            await cancelRegistration(tournamentId);
+            await cancelRegistration(tournamentId, groupRound?.id);
             alert("참가 신청이 취소되었습니다.");
         } catch (error: any) {
             alert(error.message);
@@ -91,31 +95,7 @@ export default function TournamentRegButton({ tournament, isRegistered, canJoin 
         }
     };
 
-    if (isRegistered) {
-        return (
-            <button
-                onClick={handleCancel}
-                disabled={loading}
-                className="btn btn-primary bg-blue-600 hover:bg-blue-700 h-12 px-8 font-black shadow-lg shadow-blue-600/20"
-            >
-                {loading ? "처리 중..." : "신청 취소"}
-            </button>
-        );
-    }
-
-    if (!canJoin) return null;
-
-    return (
-        <>
-            <button
-                onClick={() => setIsModalOpen(true)}
-                disabled={loading}
-                className="btn btn-primary bg-blue-600 hover:bg-blue-700 text-white h-12 px-8 font-black shadow-lg shadow-blue-600/20"
-            >
-                참가 신청하기
-            </button>
-
-            {isModalOpen && (
+    const renderModal = () => (
                 <div className="fixed inset-0 z-[10000] bg-black/90 flex items-center justify-center p-4">
                     <div className="bg-white dark:bg-slate-950 w-full max-w-lg rounded-[2.5rem] border-4 border-blue-600 shadow-2xl p-6 md:p-10 relative overflow-hidden flex flex-col gap-6">
                         <div className="absolute top-0 left-0 w-full h-4 bg-blue-600"></div>
@@ -138,7 +118,7 @@ export default function TournamentRegButton({ tournament, isRegistered, canJoin 
                                         className="w-full h-14 bg-slate-100 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-2xl px-4 text-lg font-black focus:border-blue-600 outline-none"
                                     >
                                         <option value="">조를 선택해 주세요</option>
-                                        {groupRounds.map((r: any) => (
+                                        {openGroups.map((r: any) => (
                                             <option key={r.id} value={r.id}>{r.roundNumber}조</option>
                                         ))}
                                     </select>
@@ -257,7 +237,61 @@ export default function TournamentRegButton({ tournament, isRegistered, canJoin 
                         </div>
                     </div>
                 </div>
-            )}
+    );
+
+    const openModal = () => {
+        setGroupRoundId(openGroups.length === 1 ? openGroups[0].id : '');
+        setIsModalOpen(true);
+    };
+
+    if (groupRounds.length > 0 && joinedGroups.length > 0) {
+        return (
+            <div className="flex flex-wrap items-center gap-2">
+                {joinedGroups.map((r: any) => (
+                    <button
+                        key={r.id}
+                        onClick={() => handleCancel(r)}
+                        disabled={loading}
+                        className="btn btn-primary bg-blue-600 hover:bg-blue-700 h-12 px-6 font-black"
+                    >
+                        {loading ? "처리 중..." : `${r.roundNumber}조 신청 취소`}
+                    </button>
+                ))}
+                {canJoin && openGroups.length > 0 && (
+                    <button onClick={openModal} disabled={loading} className="btn btn-secondary h-12 px-6 font-black">
+                        다른 조 추가 신청
+                    </button>
+                )}
+                {isModalOpen && renderModal()}
+            </div>
+        );
+    }
+
+    if (isRegistered && (groupRounds.length === 0 || joinedGroups.length === 0)) {
+        return (
+            <button
+                onClick={() => handleCancel()}
+                disabled={loading}
+                className="btn btn-primary bg-blue-600 hover:bg-blue-700 h-12 px-8 font-black shadow-lg shadow-blue-600/20"
+            >
+                {loading ? "처리 중..." : "신청 취소"}
+            </button>
+        );
+    }
+
+    if (!canJoin) return null;
+
+    return (
+        <>
+            <button
+                onClick={openModal}
+                disabled={loading}
+                className="btn btn-primary bg-blue-600 hover:bg-blue-700 text-white h-12 px-8 font-black shadow-lg shadow-blue-600/20"
+            >
+                참가 신청하기
+            </button>
+
+            {isModalOpen && renderModal()}
         </>
     );
 }

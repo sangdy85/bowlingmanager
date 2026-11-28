@@ -122,19 +122,30 @@ test('getEventGroupRounds gives every group the tournament fields the ranking ne
     assert.deepEqual(getEventGroupRounds({ tournament: { type: 'CHAMP', rounds: [{ participants: [] }] } }), []);
 });
 
-function signUpHarness(roundCount) {
+function signUpHarness(roundCount, { existing = null, inRounds = [], participations = [] } = {}) {
     const joined = [];
+    const removed = [];
     const tournament = {
         id: 't1', type: 'EVENT', status: 'OPEN', centerId: 'c1', settings: '{}',
         startDate: new Date(Date.now() + 86400000), endDate: new Date(Date.now() + 86400000),
         registrations: [], leagueRounds: Array.from({ length: roundCount }, (_, i) => ({ id: `round-${i + 1}`, roundNumber: i + 1 })),
     };
     const tx = {
-        tournamentRegistration: { findUnique: async () => null, create: async ({ data }) => ({ id: `reg-${data.userId || data.guestName}` }) },
+        tournamentRegistration: {
+            findUnique: async ({ include }) => existing && (include ? { ...existing, roundParticipations: participations.map(roundId => ({ roundId })) } : existing),
+            create: async ({ data }) => ({ id: `reg-${data.userId || data.guestName}` }),
+            delete: async ({ where }) => { removed.push(['registration', where.id]); },
+            deleteMany: async ({ where }) => { removed.push(['registrations', where.userId]); },
+        },
         centerMember: { findUnique: async () => null },
-        roundParticipant: { upsert: async ({ create }) => { joined.push(create); }, create: async ({ data }) => { joined.push(data); } },
+        roundParticipant: {
+            findUnique: async ({ where }) => inRounds.includes(where.roundId_registrationId.roundId) ? { id: 'rp' } : null,
+            upsert: async ({ create }) => { joined.push(create); }, create: async ({ data }) => { joined.push(data); },
+            deleteMany: async ({ where }) => { removed.push(['group', where.roundId]); },
+        },
+        tournamentScore: { deleteMany: async ({ where }) => { removed.push(['scores', where.roundId]); } },
     };
-    const prisma = { tournament: { findUnique: async () => tournament }, $transaction: async fn => fn(tx) };
+    const prisma = { ...tx, tournament: { findUnique: async () => tournament }, $transaction: async fn => fn(tx) };
     const mod = load('src/app/actions/tournament-reg.ts', {
         '@/lib/prisma': { __esModule: true, default: prisma },
         '@/auth': { auth: async () => ({ user: { id: 'user-1' } }) },
@@ -142,7 +153,7 @@ function signUpHarness(roundCount) {
         '@/lib/tournament-utils': { getEffectiveRoundDate: d => d, calculateTournamentStatus: () => 'OPEN' },
         uuid: { v4: () => 'entry-1' },
     });
-    return { joined, registerForTournament: mod.registerForTournament };
+    return { joined, removed, registerForTournament: mod.registerForTournament, cancelRegistration: mod.cancelRegistration };
 }
 
 test('signing up for a multi-group event joins only the chosen group', async () => {
@@ -163,4 +174,28 @@ test('a one-group event still joins its only round without a choice', async () =
     const { joined, registerForTournament } = signUpHarness(1);
     await registerForTournament('t1', [{ isMe: true, handicap: 0 }]);
     assert.deepEqual(joined, [{ roundId: 'round-1', registrationId: 'reg-user-1' }]);
+});
+
+test('a bowler already in one group can add another group (multiple entries are allowed)', async () => {
+    const { joined, registerForTournament } = signUpHarness(2, { existing: { id: 'reg-user-1' }, inRounds: ['round-1'] });
+    await registerForTournament('t1', [{ isMe: true, handicap: 0 }], 'round-2');
+    assert.deepEqual(joined, [{ roundId: 'round-2', registrationId: 'reg-user-1' }]);
+});
+
+test('signing up twice for the same group is refused', async () => {
+    const { joined, registerForTournament } = signUpHarness(2, { existing: { id: 'reg-user-1' }, inRounds: ['round-1'] });
+    await assert.rejects(registerForTournament('t1', [{ isMe: true, handicap: 0 }], 'round-1'), /이미 해당 조에 신청하셨습니다/);
+    assert.deepEqual(joined, []);
+});
+
+test('cancelling one group keeps the other group entry', async () => {
+    const { removed, cancelRegistration } = signUpHarness(2, { existing: { id: 'reg-user-1' }, participations: ['round-1', 'round-2'] });
+    await cancelRegistration('t1', 'round-2');
+    assert.deepEqual(removed, [['group', 'round-2'], ['scores', 'round-2']]);
+});
+
+test('cancelling the last group removes the sign-up', async () => {
+    const { removed, cancelRegistration } = signUpHarness(2, { existing: { id: 'reg-user-1' }, participations: ['round-2'] });
+    await cancelRegistration('t1', 'round-2');
+    assert.deepEqual(removed, [['registration', 'reg-user-1']]);
 });

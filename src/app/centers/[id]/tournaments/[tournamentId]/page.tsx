@@ -549,6 +549,7 @@ export default async function TournamentDetailPage({ params, searchParams }: { p
                                         <div className="w-full">
                                             <TournamentRegButton
                                                 tournament={safeTournament}
+                                                currentUserId={session?.user?.id}
                                                 isRegistered={isRegisteredInRound}
                                                 canJoin={safeTournament.status !== 'FINISHED'}
                                             />
