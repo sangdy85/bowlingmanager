@@ -454,6 +454,16 @@ input[type=number] {
   box-shadow: 0 4px 6px -1px rgba(3, 199, 90, 0.2);
 }
 
+.btn-kakao {
+  background-color: #FEE500;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.btn-kakao:hover {
+  background-color: #f5dc00;
+  box-shadow: 0 4px 6px -1px rgba(254, 229, 0, 0.3);
+}
+
 .social-icon {
   margin-right: 0.5rem;
   display: inline-block;

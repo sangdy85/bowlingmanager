@@ -6,11 +6,15 @@ import { useSearchParams } from 'next/navigation';
 import { login, signInWithProvider } from '@/app/actions/auth';
 import { loginRedirectDestination } from '@/lib/admin-registration-navigation';
 import styles from '../AuthPage.module.css';
+import KakaoSymbol from '@/components/auth/KakaoSymbol';
 
 function LoginForm() {
     const [errorMessage, dispatch, isPending] = useActionState(login, undefined);
     const searchParams = useSearchParams();
     const message = searchParams.get('message');
+    const providerError = searchParams.get('error') === 'KakaoEmailRequired'
+        ? '카카오 로그인에는 이메일 제공 동의가 필요합니다. 다시 로그인하면서 [카카오계정(이메일)]에 동의해주세요.'
+        : null;
     const destination = loginRedirectDestination(searchParams.get('callbackUrl'));
 
     const [email, setEmail] = useState('');
@@ -93,8 +97,8 @@ function LoginForm() {
                     <span>이메일 저장</span>
                 </label>
 
-                {errorMessage && (
-                    <div className={[styles.notice, styles.error].join(' ')}>{errorMessage}</div>
+                {(errorMessage || providerError) && (
+                    <div className={[styles.notice, styles.error].join(' ')}>{errorMessage || providerError}</div>
                 )}
                 <button type="submit" className="btn btn-primary w-full" disabled={isPending}>
                     {isPending ? '로그인 중...' : '로그인'}
@@ -103,6 +107,12 @@ function LoginForm() {
 
             <div className="social-login-divider">또는</div>
             <div className={styles.social}>
+                <form action={() => signInWithProvider("kakao", destination)}>
+                    <button type="submit" className="btn btn-kakao w-full flex items-center justify-center">
+                        <KakaoSymbol />
+                        카카오 로그인
+                    </button>
+                </form>
                 <form action={() => signInWithProvider("google", destination)}>
                     <button type="submit" className="btn btn-google w-full flex items-center justify-center">
                         <svg className="social-icon" width="18" height="18" viewBox="0 0 24 24">

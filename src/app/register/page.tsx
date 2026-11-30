@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
+import KakaoSymbol from '@/components/auth/KakaoSymbol';
 import { register, sendCode, signInWithProvider } from '@/app/actions/auth';
 import styles from '../AuthPage.module.css';
 import { trackAnalyticsEvent } from '@/lib/analytics-events';
@@ -39,6 +40,12 @@ export default function RegisterPage() {
                 </header>
                 
                 <div className={styles.social}>
+                    <form action={() => signInWithProvider("kakao")} onSubmit={() => trackAnalyticsEvent('signup_start')}>
+                        <button type="submit" className="btn btn-kakao w-full flex items-center justify-center">
+                            <KakaoSymbol />
+                            카카오로 3초 만에 가입
+                        </button>
+                    </form>
                     <form action={() => signInWithProvider("google")} onSubmit={() => trackAnalyticsEvent('signup_start')}>
                         <button type="submit" className="btn btn-google w-full flex items-center justify-center">
                             <svg className="social-icon" width="18" height="18" viewBox="0 0 24 24">
