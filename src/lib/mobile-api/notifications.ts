@@ -48,7 +48,8 @@ export class MobileNotificationError extends Error {
 export async function registerMobilePushDevice(userId: string, value: unknown) {
     const input = asRecord(value);
     const token = typeof input.token === "string" ? input.token.trim() : "";
-    if (token.length < 20 || token.length > 4096 || input.platform !== "ANDROID") {
+    const platform = input.platform;
+    if (token.length < 20 || token.length > 4096 || !isMobilePushPlatform(platform)) {
         throw new MobileNotificationError("INVALID_DEVICE", "기기 알림 정보를 확인해주세요.", 400);
     }
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -60,7 +61,7 @@ export async function registerMobilePushDevice(userId: string, value: unknown) {
         if (!existing) {
             try {
                 return await prisma.mobilePushDevice.create({
-                    data: { userId, token, platform: "ANDROID", lastSeenAt: now },
+                    data: { userId, token, platform, lastSeenAt: now },
                     select: { id: true, platform: true, enabled: true, lastSeenAt: true },
                 });
             } catch (error) {
@@ -71,9 +72,9 @@ export async function registerMobilePushDevice(userId: string, value: unknown) {
         if (existing.userId === userId) {
             const updated = await prisma.mobilePushDevice.updateMany({
                 where: { id: existing.id, userId },
-                data: { platform: "ANDROID", enabled: true, revokedAt: null, lastSeenAt: now },
+                data: { platform, enabled: true, revokedAt: null, lastSeenAt: now },
             });
-            if (updated.count === 1) return registeredDevice(existing.id, now);
+            if (updated.count === 1) return registeredDevice(existing.id, platform, now);
             continue;
         }
         if (existing.enabled || existing.revokedAt === null) {
@@ -87,7 +88,7 @@ export async function registerMobilePushDevice(userId: string, value: unknown) {
                     enabled: false,
                     revokedAt: { not: null },
                 },
-                data: { userId, platform: "ANDROID", enabled: true, revokedAt: null, lastSeenAt: now },
+                data: { userId, platform, enabled: true, revokedAt: null, lastSeenAt: now },
             });
             if (updated.count !== 1) return false;
             await tx.mobileNotificationDelivery.updateMany({
@@ -100,7 +101,7 @@ export async function registerMobilePushDevice(userId: string, value: unknown) {
             });
             return true;
         });
-        if (reassigned) return registeredDevice(existing.id, now);
+        if (reassigned) return registeredDevice(existing.id, platform, now);
     }
     throw deviceTokenConflict();
 }
@@ -253,6 +254,7 @@ type MessageSender = (message: {
         priority: "high";
         notification: { channelId: "bowlingmanager_competition" | "bowlingmanager_finance"; sound: "default" };
     };
+    apns: { payload: { aps: { sound: "default" } } };
 }) => Promise<unknown>;
 
 export async function deliverPendingMobileNotifications(send?: MessageSender, now = new Date()) {
@@ -287,6 +289,7 @@ export async function deliverPendingMobileNotifications(send?: MessageSender, no
                     priority: "high",
                     notification: { channelId: notificationChannelId(data), sound: "default" },
                 },
+                apns: { payload: { aps: { sound: "default" } } },
             });
             await prisma.mobileNotificationDelivery.update({ where: { id: delivery.id }, data: { status: "SENT", sentAt: now, lastErrorCode: null } });
             sent += 1;
@@ -316,8 +319,15 @@ function configuredSender(): MessageSender | null {
     return (message) => getMessaging(app).send(message);
 }
 
-function registeredDevice(id: string, lastSeenAt: Date) {
-    return { id, platform: "ANDROID", enabled: true, lastSeenAt };
+const MOBILE_PUSH_PLATFORMS = ["ANDROID", "IOS"] as const;
+type MobilePushPlatform = (typeof MOBILE_PUSH_PLATFORMS)[number];
+
+function isMobilePushPlatform(value: unknown): value is MobilePushPlatform {
+    return typeof value === "string" && (MOBILE_PUSH_PLATFORMS as readonly string[]).includes(value);
+}
+
+function registeredDevice(id: string, platform: MobilePushPlatform, lastSeenAt: Date) {
+    return { id, platform, enabled: true, lastSeenAt };
 }
 
 function deviceTokenConflict() {

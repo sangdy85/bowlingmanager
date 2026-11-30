@@ -7,6 +7,7 @@ import 'package:bowlingmanager_mobile/features/onboarding/application/onboarding
 import 'package:bowlingmanager_mobile/features/onboarding/application/onboarding_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -61,8 +62,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final OnboardingState onboardingState = ref.watch(
       onboardingControllerProvider,
     );
-    final bool isLoggingIn =
+    final bool isEmailLoggingIn =
         authState.isLoading && authState.operation == AuthOperation.login;
+    final bool isAppleLoggingIn =
+        authState.isLoading && authState.operation == AuthOperation.appleLogin;
+    // Either login in flight disables every login control.
+    final bool isLoggingIn = isEmailLoggingIn || isAppleLoggingIn;
+    final bool showAppleLogin = ref
+        .watch(appleSignInServiceProvider)
+        .isAvailable;
 
     return Scaffold(
       body: SafeArea(
@@ -154,7 +162,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 22),
                     FilledButton(
                       onPressed: isLoggingIn ? null : _submit,
-                      child: isLoggingIn
+                      child: isEmailLoggingIn
                           ? const SizedBox.square(
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
@@ -183,6 +191,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ],
                     ),
+                    if (showAppleLogin) ...<Widget>[
+                      const SizedBox(height: 12),
+                      IgnorePointer(
+                        ignoring: isLoggingIn,
+                        child: Opacity(
+                          opacity: isLoggingIn ? 0.5 : 1,
+                          child: SignInWithAppleButton(
+                            key: const Key('login-apple'),
+                            text: isAppleLoggingIn
+                                ? 'Apple로 로그인 중...'
+                                : 'Apple로 로그인',
+                            height: 50,
+                            style: SignInWithAppleButtonStyle.white,
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(14),
+                            ),
+                            onPressed: () => ref
+                                .read(authControllerProvider.notifier)
+                                .loginWithApple(),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 22),
                     const Row(
                       children: <Widget>[

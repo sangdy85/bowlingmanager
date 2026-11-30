@@ -59,3 +59,49 @@ test('team invite path remains outside the sitemap', () => {
   );
   assert.doesNotMatch(sitemap, /invite\/team/);
 });
+
+function loadTs(relative) {
+  const ts = require('typescript');
+  const filename = path.join(repositoryRoot, relative);
+  const m = { exports: {} };
+  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  new Function('exports', 'require', 'module', compiled)(m.exports, require, m);
+  return m.exports;
+}
+
+test('apple-app-site-association covers only team invites for the configured team', () => {
+  const { appleAppSiteAssociation } = loadTs('src/lib/apple-app-site-association.ts');
+  assert.equal(appleAppSiteAssociation(undefined), null);
+  assert.equal(appleAppSiteAssociation(''), null);
+  assert.equal(appleAppSiteAssociation('TEAMID'), null);
+  assert.equal(appleAppSiteAssociation('ABCDE12345.extra'), null);
+  assert.deepEqual(appleAppSiteAssociation(' abcde12345 '), {
+    applinks: {
+      details: [
+        {
+          appIDs: ['ABCDE12345.kr.co.bowlingmanager.app'],
+          components: [{ '/': '/invite/team/*', comment: 'Team invite links' }],
+        },
+      ],
+    },
+    webcredentials: { apps: ['ABCDE12345.kr.co.bowlingmanager.app'] },
+  });
+});
+
+test('iOS entitlements associate only the www domain and enable push and Sign in with Apple', () => {
+  const entitlements = fs.readFileSync(
+    path.join(repositoryRoot, 'mobile/ios/Runner/Runner.entitlements'),
+    'utf8',
+  );
+  assert.match(entitlements, /<key>aps-environment<\/key>/);
+  assert.match(entitlements, /<key>com\.apple\.developer\.applesignin<\/key>/);
+  const domains = [...entitlements.matchAll(/<string>((?:applinks|webcredentials):[^<]+)<\/string>/g)].map(m => m[1]);
+  assert.deepEqual(domains, ['applinks:www.bowlingmanager.co.kr', 'webcredentials:www.bowlingmanager.co.kr']);
+  const project = fs.readFileSync(
+    path.join(repositoryRoot, 'mobile/ios/Runner.xcodeproj/project.pbxproj'),
+    'utf8',
+  );
+  assert.equal((project.match(/CODE_SIGN_ENTITLEMENTS = Runner\/Runner\.entitlements;/g) || []).length, 3);
+});

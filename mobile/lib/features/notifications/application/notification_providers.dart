@@ -7,6 +7,7 @@ import 'package:bowlingmanager_mobile/features/notifications/data/notification_a
 import 'package:bowlingmanager_mobile/features/notifications/domain/mobile_notification.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -129,6 +130,13 @@ class FirebaseMobileNotificationPlatform implements MobileNotificationPlatform {
     await _local.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // Permission is requested through FirebaseMessaging when the user
+        // turns notifications on, so initialization must not prompt.
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestSoundPermission: false,
+          requestBadgePermission: false,
+        ),
       ),
       onDidReceiveNotificationResponse: (response) {
         final data = mobileNotificationDataFromPayload(response.payload);
@@ -159,7 +167,20 @@ class FirebaseMobileNotificationPlatform implements MobileNotificationPlatform {
       )).authorizationStatus;
 
   @override
-  Future<String?> getToken() => FirebaseMessaging.instance.getToken();
+  Future<String?> getToken() async {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      // On iOS the FCM token exists only after APNs has issued a device
+      // token; asking earlier throws apns-token-not-set. Wait briefly and
+      // otherwise rely on onTokenRefresh once APNs registration finishes.
+      String? apnsToken = await FirebaseMessaging.instance.getAPNSToken();
+      for (int attempt = 0; apnsToken == null && attempt < 5; attempt += 1) {
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        apnsToken = await FirebaseMessaging.instance.getAPNSToken();
+      }
+      if (apnsToken == null) return null;
+    }
+    return FirebaseMessaging.instance.getToken();
+  }
 
   @override
   Stream<String> get onTokenRefresh =>
@@ -187,6 +208,7 @@ class FirebaseMobileNotificationPlatform implements MobileNotificationPlatform {
       body: message.body,
       notificationDetails: NotificationDetails(
         android: mobileNotificationDetails(message.data),
+        iOS: const DarwinNotificationDetails(),
       ),
       payload: jsonEncode(message.data),
     );

@@ -1,4 +1,5 @@
 import 'package:bowlingmanager_mobile/core/storage/secure_storage.dart';
+import 'package:bowlingmanager_mobile/features/auth/data/apple_sign_in_service.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/auth_api.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/auth_repository.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/current_user_api.dart';
@@ -69,6 +70,27 @@ class FakeAuthApi implements AuthApi {
     return loginResult;
   }
 
+  int appleLoginCount = 0;
+  Map<String, String?>? appleLoginArguments;
+
+  @override
+  Future<AuthTokens> loginWithApple({
+    required String identityToken,
+    required String rawNonce,
+    String? givenName,
+    String? familyName,
+  }) async {
+    appleLoginCount += 1;
+    appleLoginArguments = <String, String?>{
+      'identityToken': identityToken,
+      'rawNonce': rawNonce,
+      'givenName': givenName,
+      'familyName': familyName,
+    };
+    if (loginError case final Object error) throw error;
+    return loginResult;
+  }
+
   @override
   Future<void> logout(String refreshToken) async {
     logoutCount += 1;
@@ -89,11 +111,20 @@ class FakeCurrentUserApi implements CurrentUserApi {
   Object? error;
   int callCount = 0;
 
+  Object? deleteError;
+  int deleteCount = 0;
+
   @override
   Future<AuthUser> me() async {
     callCount += 1;
     if (error case final Object currentError) throw currentError;
     return result;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    deleteCount += 1;
+    if (deleteError case final Object currentError) throw currentError;
   }
 }
 
@@ -126,6 +157,28 @@ class FakeAuthRepository implements AuthRepository {
     return loginResult;
   }
 
+  int appleLoginCount = 0;
+  int deleteAccountCount = 0;
+  Object? deleteAccountError;
+
+  @override
+  Future<AuthUser> loginWithApple({
+    required String identityToken,
+    required String rawNonce,
+    String? givenName,
+    String? familyName,
+  }) async {
+    appleLoginCount += 1;
+    if (loginError case final Object error) throw error;
+    return loginResult;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    deleteAccountCount += 1;
+    if (deleteAccountError case final Object error) throw error;
+  }
+
   @override
   Future<AuthUser> refreshCurrentUser() async {
     refreshCount += 1;
@@ -141,5 +194,22 @@ class FakeAuthRepository implements AuthRepository {
     logoutCount += 1;
     if (pendingLogout case final Future<void> pending) await pending;
     if (logoutError case final Object error) throw error;
+  }
+}
+
+class FakeAppleSignInService implements AppleSignInService {
+  FakeAppleSignInService({this.isAvailable = true, this.credential});
+
+  @override
+  final bool isAvailable;
+  AppleSignInCredential? credential;
+  Object? error;
+  int requestCount = 0;
+
+  @override
+  Future<AppleSignInCredential?> requestCredential() async {
+    requestCount += 1;
+    if (error case final Object currentError) throw currentError;
+    return credential;
   }
 }

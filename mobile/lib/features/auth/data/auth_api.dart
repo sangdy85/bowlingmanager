@@ -5,6 +5,15 @@ import 'package:dio/dio.dart';
 abstract interface class AuthApi {
   Future<AuthTokens> login(String email, String password);
 
+  /// Exchanges a Sign in with Apple identity token for mobile tokens.
+  /// [rawNonce] is the nonce whose SHA-256 was sent to Apple.
+  Future<AuthTokens> loginWithApple({
+    required String identityToken,
+    required String rawNonce,
+    String? givenName,
+    String? familyName,
+  });
+
   Future<AuthTokens> refresh(String refreshToken);
 
   Future<void> logout(String refreshToken);
@@ -20,6 +29,21 @@ class MobileAuthApi implements AuthApi {
     return _requestTokens('/auth/login', <String, String>{
       'email': email,
       'password': password,
+    });
+  }
+
+  @override
+  Future<AuthTokens> loginWithApple({
+    required String identityToken,
+    required String rawNonce,
+    String? givenName,
+    String? familyName,
+  }) async {
+    return _requestTokens('/auth/apple', <String, String>{
+      'identityToken': identityToken,
+      'nonce': rawNonce,
+      if (givenName != null && givenName.isNotEmpty) 'givenName': givenName,
+      if (familyName != null && familyName.isNotEmpty) 'familyName': familyName,
     });
   }
 

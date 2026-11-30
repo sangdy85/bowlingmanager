@@ -2,6 +2,7 @@
 
 import { auth } from "@/auth";
 import prisma from "@/lib/prisma";
+import { deleteUserAccount } from "@/lib/account-deletion";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 
@@ -61,28 +62,10 @@ export async function deleteAccount() {
     }
 
     try {
-        // Check if user is an owner of any team
-        const ownedTeams = await prisma.team.findMany({
-            where: {
-                ownerId: session.user.id,
-                isActive: true
-            },
-        });
-
-        if (ownedTeams.length > 0) {
-            const teamNames = ownedTeams.map((t: any) => t.name).join(", ");
-            return {
-                success: false,
-                message: `소유하고 있는 팀(${teamNames})이 있습니다. 팀 소유권을 이전하거나 팀을 삭제한 후 다시 시도해주세요.`
-            };
+        const result = await deleteUserAccount(session.user.id);
+        if (!result.deleted) {
+            return { success: false, message: result.message };
         }
-
-        // Deleting the user will cascade delete related data (Scores, TeamMembers, etc.) 
-        // as defined in the Prisma schema (onDelete: Cascade).
-        await prisma.user.delete({
-            where: { id: session.user.id },
-        });
-
         return { success: true, message: "계정이 삭제되었습니다." };
     } catch (error) {
         console.error(error);
