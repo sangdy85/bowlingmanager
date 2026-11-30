@@ -63,6 +63,21 @@ if (releaseBuildRequested && !releaseSigningReady) {
     )
 }
 
+// Kakao native app key, read from the same --dart-define the Dart code uses
+// (flutter build ... --dart-define=KAKAO_NATIVE_APP_KEY=...). Flutter passes
+// dart-defines to Gradle base64-encoded in the "dart-defines" project property.
+val kakaoNativeAppKey: String =
+    (project.findProperty("dart-defines") as String?)
+        ?.split(",")
+        ?.mapNotNull { encoded ->
+            runCatching { String(java.util.Base64.getDecoder().decode(encoded), Charsets.UTF_8) }.getOrNull()
+        }
+        ?.firstOrNull { it.startsWith("KAKAO_NATIVE_APP_KEY=") }
+        ?.substringAfter("=")
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?: "disabled"
+
 android {
     namespace = "kr.co.bowlingmanager.app"
     compileSdk = flutter.compileSdkVersion
@@ -86,6 +101,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Redirect scheme for Kakao login: kakao{NATIVE_APP_KEY}://oauth
+        manifestPlaceholders["kakaoScheme"] = "kakao$kakaoNativeAppKey"
     }
 
     signingConfigs {

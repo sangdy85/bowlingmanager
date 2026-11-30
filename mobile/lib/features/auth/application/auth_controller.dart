@@ -4,6 +4,7 @@ import 'package:bowlingmanager_mobile/core/network/api_exception.dart';
 import 'package:bowlingmanager_mobile/features/auth/application/auth_providers.dart';
 import 'package:bowlingmanager_mobile/features/auth/application/auth_state.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/auth_repository.dart';
+import 'package:bowlingmanager_mobile/features/auth/data/kakao_sign_in.dart';
 import 'package:bowlingmanager_mobile/features/auth/domain/auth_user.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -46,6 +47,27 @@ class AuthController extends Notifier<AuthState> {
       state = AuthState.error(error.userMessage);
     } on Object {
       state = const AuthState.error('로그인 중 문제가 발생했습니다. 잠시 후 다시 시도해주세요.');
+    }
+  }
+
+  Future<void> loginWithKakao() async {
+    if (state.isLoading) return;
+    _currentUserRefreshGeneration += 1;
+    state = const AuthState.loading(AuthOperation.kakaoLogin);
+    try {
+      final String kakaoToken = await ref
+          .read(kakaoSignInProvider)
+          .obtainAccessToken();
+      final AuthUser user = await _repository.loginWithKakao(kakaoToken);
+      state = AuthState.authenticated(user);
+    } on KakaoSignInCancelled {
+      state = const AuthState.unauthenticated();
+    } on ApiException catch (error) {
+      state = AuthState.error(error.userMessage);
+    } on Object {
+      state = const AuthState.error(
+        '카카오 로그인 중 문제가 발생했습니다. 잠시 후 다시 시도해주세요.',
+      );
     }
   }
 

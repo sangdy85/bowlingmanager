@@ -32,6 +32,13 @@ Release builds default to production, so the standard APK command is:
 flutter build apk --release
 ```
 
+Kakao login and KakaoTalk sharing appear only when the build gets the Kakao
+native app key (see `docs/kakao-setup.md`):
+
+```shell
+flutter build apk --release --dart-define=KAKAO_NATIVE_APP_KEY=<native app key>
+```
+
 `APP_ENV=development` cannot switch a release build to the emulator URL. A
 release `API_BASE_URL` override is accepted only when it is a valid HTTPS URL.
 

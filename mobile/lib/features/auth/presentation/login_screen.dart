@@ -1,6 +1,7 @@
 import 'package:bowlingmanager_mobile/features/auth/application/auth_providers.dart';
 import 'package:bowlingmanager_mobile/features/auth/application/auth_state.dart';
 import 'package:bowlingmanager_mobile/core/config/app_web_urls.dart';
+import 'package:bowlingmanager_mobile/core/config/kakao_config.dart';
 import 'package:bowlingmanager_mobile/core/storage/onboarding_storage.dart';
 import 'package:bowlingmanager_mobile/core/theme/app_colors.dart';
 import 'package:bowlingmanager_mobile/features/onboarding/application/onboarding_providers.dart';
@@ -10,7 +11,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({bool? showKakaoLogin, super.key})
+    : showKakaoLogin = showKakaoLogin ?? KakaoConfig.isEnabled;
+
+  /// Kakao login is shown only when the app was built with a Kakao native app key.
+  final bool showKakaoLogin;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -63,6 +68,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
     final bool isLoggingIn =
         authState.isLoading && authState.operation == AuthOperation.login;
+    final bool isKakaoLoggingIn =
+        authState.isLoading && authState.operation == AuthOperation.kakaoLogin;
+    final bool isBusy = isLoggingIn || isKakaoLoggingIn;
 
     return Scaffold(
       body: SafeArea(
@@ -100,7 +108,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 36),
                     TextFormField(
                       controller: _emailController,
-                      enabled: !isLoggingIn,
+                      enabled: !isBusy,
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const <String>[AutofillHints.email],
                       textInputAction: TextInputAction.next,
@@ -118,11 +126,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _passwordController,
-                      enabled: !isLoggingIn,
+                      enabled: !isBusy,
                       obscureText: _obscurePassword,
                       autofillHints: const <String>[AutofillHints.password],
                       textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => isLoggingIn ? null : _submit(),
+                      onFieldSubmitted: (_) => isBusy ? null : _submit(),
                       decoration: InputDecoration(
                         labelText: '비밀번호',
                         prefixIcon: const Icon(Icons.lock_outline_rounded),
@@ -153,7 +161,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ],
                     const SizedBox(height: 22),
                     FilledButton(
-                      onPressed: isLoggingIn ? null : _submit,
+                      onPressed: isBusy ? null : _submit,
                       child: isLoggingIn
                           ? const SizedBox.square(
                               dimension: 20,
@@ -166,7 +174,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
                         TextButton(
-                          onPressed: isLoggingIn
+                          onPressed: isBusy
                               ? null
                               : () => _openWebPage(AppWebUrls.registration),
                           child: const Text('회원가입'),
@@ -176,39 +184,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           style: TextStyle(color: AppColors.textSecondary),
                         ),
                         TextButton(
-                          onPressed: isLoggingIn
+                          onPressed: isBusy
                               ? null
                               : () => _openWebPage(AppWebUrls.passwordRecovery),
                           child: const Text('비밀번호 찾기'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 22),
-                    const Row(
-                      children: <Widget>[
-                        Expanded(child: Divider()),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 14),
-                          child: Text(
-                            '간편 로그인 준비 중',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 12,
+                    if (widget.showKakaoLogin) ...<Widget>[
+                      const SizedBox(height: 22),
+                      const Row(
+                        children: <Widget>[
+                          Expanded(child: Divider()),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 14),
+                            child: Text(
+                              '간편 로그인',
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
-                        ),
-                        Expanded(child: Divider()),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        _OAuthPlaceholder(label: 'G', semanticLabel: 'Google'),
-                        SizedBox(width: 14),
-                        _OAuthPlaceholder(label: 'N', semanticLabel: 'Naver'),
-                      ],
-                    ),
+                          Expanded(child: Divider()),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      KakaoLoginButton(
+                        isLoading: isKakaoLoggingIn,
+                        onPressed: isBusy
+                            ? null
+                            : () => ref
+                                  .read(authControllerProvider.notifier)
+                                  .loginWithKakao(),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -232,33 +242,56 @@ String loginContextMessage(OnboardingState state) {
   };
 }
 
-class _OAuthPlaceholder extends StatelessWidget {
-  const _OAuthPlaceholder({required this.label, required this.semanticLabel});
+/// Kakao login button following the Kakao Login design guide:
+/// #FEE500 container, black symbol, 85% black label.
+class KakaoLoginButton extends StatelessWidget {
+  const KakaoLoginButton({
+    required this.onPressed,
+    this.isLoading = false,
+    super.key,
+  });
 
-  final String label;
-  final String semanticLabel;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+
+  static const Color _containerColor = Color(0xFFFEE500);
+  static const Color _labelColor = Color(0xD9000000);
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: '$semanticLabel 로그인 준비 중',
-      child: Container(
-        width: 48,
-        height: 48,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.divider),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
+    return SizedBox(
+      height: 50,
+      child: FilledButton(
+        key: const Key('kakao-login'),
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: _containerColor,
+          foregroundColor: _labelColor,
+          disabledBackgroundColor: _containerColor.withValues(alpha: 0.6),
+          disabledForegroundColor: _labelColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
+        child: isLoading
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: _labelColor,
+                ),
+              )
+            : const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(Icons.chat_bubble_rounded, size: 18, color: Colors.black),
+                  SizedBox(width: 8),
+                  Text(
+                    '카카오 로그인',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
       ),
     );
   }

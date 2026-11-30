@@ -45,6 +45,8 @@ dependencies:
   firebase_core: ^4.15.0
   firebase_messaging: ^16.7.0
   flutter_local_notifications: 22.3.1
+  kakao_flutter_sdk_user: ^1.10.0
+  kakao_flutter_sdk_share: ^1.10.0
 
 dev_dependencies:
   flutter_test:

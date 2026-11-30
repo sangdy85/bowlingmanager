@@ -1,1 +1,6 @@
 #include "Generated.xcconfig"
+
+// Kakao native app key for the kakao{KEY} URL scheme in Info.plist.
+// Put `KAKAO_NATIVE_APP_KEY=<네이티브 앱 키>` in ios/Flutter/Kakao.xcconfig (not committed).
+KAKAO_NATIVE_APP_KEY = disabled
+#include? "Kakao.xcconfig"
