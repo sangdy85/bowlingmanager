@@ -35,6 +35,10 @@ import 'package:bowlingmanager_mobile/features/club/presentation/club_records_sc
 import 'package:bowlingmanager_mobile/features/club/presentation/club_season_ranking_screen.dart';
 import 'package:bowlingmanager_mobile/features/club/presentation/club_season_finals_screen.dart';
 import 'package:bowlingmanager_mobile/features/club/presentation/club_screen.dart';
+import 'package:bowlingmanager_mobile/features/centers/presentation/center_round_screen.dart';
+import 'package:bowlingmanager_mobile/features/centers/presentation/center_tournament_screen.dart';
+import 'package:bowlingmanager_mobile/features/centers/presentation/centers_screen.dart';
+import 'package:bowlingmanager_mobile/features/centers/presentation/league_leaderboard_screens.dart';
 import 'package:bowlingmanager_mobile/features/home/presentation/home_screen.dart';
 import 'package:bowlingmanager_mobile/features/profile/presentation/profile_screen.dart';
 import 'package:bowlingmanager_mobile/features/notifications/presentation/notification_screen.dart';
@@ -305,7 +309,9 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
                       GoRoute(
                         path: 'payment-accounts',
                         builder: (BuildContext context, GoRouterState state) =>
-                            ClubPaymentAccountsScreen(teamId: state.pathParameters['teamId']!),
+                            ClubPaymentAccountsScreen(
+                              teamId: state.pathParameters['teamId']!,
+                            ),
                       ),
                       GoRoute(
                         path: 'members',
@@ -423,6 +429,60 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
                                     ),
                           ),
                         ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/centers',
+            builder: (BuildContext context, GoRouterState state) =>
+                const CentersScreen(),
+            routes: <RouteBase>[
+              GoRoute(
+                path: ':centerId',
+                builder: (BuildContext context, GoRouterState state) =>
+                    CenterDetailScreen(
+                      centerId: state.pathParameters['centerId']!,
+                    ),
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'tournaments/:tournamentId',
+                    builder: (BuildContext context, GoRouterState state) =>
+                        CenterTournamentScreen(
+                          centerId: state.pathParameters['centerId']!,
+                          tournamentId: state.pathParameters['tournamentId']!,
+                        ),
+                    routes: <RouteBase>[
+                      GoRoute(
+                        path: 'leaderboard',
+                        builder: (BuildContext context, GoRouterState state) =>
+                            LeagueTeamLeaderboardScreen(
+                              centerId: state.pathParameters['centerId']!,
+                              tournamentId:
+                                  state.pathParameters['tournamentId']!,
+                            ),
+                      ),
+                      GoRoute(
+                        path: 'individual-leaderboard',
+                        builder: (BuildContext context, GoRouterState state) =>
+                            LeagueIndividualLeaderboardScreen(
+                              centerId: state.pathParameters['centerId']!,
+                              tournamentId:
+                                  state.pathParameters['tournamentId']!,
+                            ),
+                      ),
+                      GoRoute(
+                        path: 'rounds/:roundId',
+                        builder: (BuildContext context, GoRouterState state) =>
+                            CenterRoundScreen(
+                              centerId: state.pathParameters['centerId']!,
+                              tournamentId:
+                                  state.pathParameters['tournamentId']!,
+                              roundId: state.pathParameters['roundId']!,
+                            ),
                       ),
                     ],
                   ),
