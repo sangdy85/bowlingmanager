@@ -14,6 +14,8 @@ export const MOBILE_NOTIFICATION_TYPES = {
     eventVotingOpened: "EVENT_VOTING_OPENED",
     eventVoteReminder: "EVENT_VOTE_REMINDER",
     financeDueReminder: "FINANCE_DUE_REMINDER",
+    attendanceReminder: "ATTENDANCE_REMINDER",
+    competitionResultsPublished: "COMPETITION_RESULTS_PUBLISHED",
 } as const;
 
 export type MobileNotificationType = typeof MOBILE_NOTIFICATION_TYPES[keyof typeof MOBILE_NOTIFICATION_TYPES];
@@ -24,6 +26,7 @@ export type MobileNotificationTarget =
     | "TEAM_DRAFT"
     | "TEAM_DETAIL"
     | "EVENT_VOTING"
+    | "COMPETITION_RESULT"
     | "FINANCE_CHARGE";
 
 type DbClient = Prisma.TransactionClient | PrismaClient;

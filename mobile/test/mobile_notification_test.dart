@@ -28,6 +28,7 @@ void main() {
         'TEAM_DRAFT': '/club/team-1/events/event-1?section=competition',
         'TEAM_DETAIL': '/club/team-1/events/event-1?section=competition',
         'EVENT_VOTING': '/club/team-1/events/event-1?section=competition',
+        'COMPETITION_RESULT': '/club/team-1/events/event-1?section=competition',
       };
       for (final entry in expected.entries) {
         expect(

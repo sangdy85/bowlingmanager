@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { enqueueMobileNotifications, MOBILE_NOTIFICATION_TYPES } from "@/lib/mobile-api/notifications";
+import { enqueueCompetitionResultNotifications } from "@/lib/mobile-api/meetup-notifications";
 import { recordEventAdminAudit } from "@/lib/mobile-api/event-admin-audit";
 import {
     createSeasonPointPublication,
@@ -769,6 +770,7 @@ async function publishTeamCompetition(actorUserId: string, teamId: string, event
             id: eventId, competitionStatus: event.competitionStatus,
         }, data: { competitionStatus: "PUBLISHED" } });
         if (updated.count !== 1) throw new TeamCompetitionError("PUBLICATION_CONFLICT", "다른 발표 요청이 먼저 처리되었습니다.", 409);
+        await enqueueCompetitionResultNotifications(tx, event);
         return { status: "PUBLISHED", seasonId: publication.seasonId, publicationId: publication.publicationId };
     });
 }
