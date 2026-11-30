@@ -8,6 +8,8 @@ import prisma from "@/lib/prisma";
 import { checkCredentials } from "@/lib/credentials-auth";
 import { findOrCreateSocialUser, isSocialProvider } from "@/lib/social-user";
 
+const kakaoClientSecret = process.env.KAKAO_CLIENT_SECRET?.trim() || undefined;
+
 export const { auth, handlers, signIn, signOut } = NextAuth({
     ...authConfig,
     session: {
@@ -26,8 +28,12 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         Kakao({
             // REST API key of the Kakao developer app.
             clientId: process.env.KAKAO_CLIENT_ID,
-            // Kakao "Client Secret" (보안 > Client Secret). Required when it is enabled.
-            clientSecret: process.env.KAKAO_CLIENT_SECRET,
+            // Kakao client secret ([앱] > [플랫폼 키] > REST API 키 > 클라이언트 시크릿).
+            // It is optional in Kakao: when it is not set here, send no secret at all
+            // instead of letting the token request crash on an undefined secret.
+            ...(kakaoClientSecret
+                ? { clientSecret: kakaoClientSecret }
+                : { client: { token_endpoint_auth_method: "none" as const } }),
         }),
         Credentials({
             name: "Email",
