@@ -20,6 +20,10 @@ class MobileCaptureImagePicker implements CaptureImagePicker {
       source: source == CaptureImageSource.camera
           ? ImageSource.camera
           : ImageSource.gallery,
+      // Keep enough detail for score recognition while staying well under the
+      // server's 10MB upload limit and quick to send over mobile data.
+      maxWidth: 2560,
+      maxHeight: 2560,
       imageQuality: 90,
     );
     return file == null ? null : _toImage(file);

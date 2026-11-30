@@ -55,9 +55,17 @@ class RefreshCoordinator {
         refreshToken: tokens.refreshToken,
       );
       return tokens;
-    } on Object {
-      await invalidateSession();
+    } on ApiException catch (error) {
+      // Only a server rejection of the refresh token ends the session. A
+      // timeout, lost connection or server error keeps the stored tokens so the
+      // next request can refresh again once the network is back.
+      if (isSessionRejection(error)) await invalidateSession();
       rethrow;
     }
   }
 }
+
+/// Whether the server explicitly rejected the credentials, as opposed to a
+/// transient failure (network, timeout, 5xx) that must not log the user out.
+bool isSessionRejection(Object error) =>
+    error is ApiException && error.kind == ApiErrorKind.unauthorized;

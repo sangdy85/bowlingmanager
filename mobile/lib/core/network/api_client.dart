@@ -1,4 +1,5 @@
 import 'package:bowlingmanager_mobile/core/config/app_config.dart';
+import 'package:bowlingmanager_mobile/core/network/api_exception.dart';
 import 'package:bowlingmanager_mobile/core/storage/secure_storage.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/refresh_coordinator.dart';
 import 'package:bowlingmanager_mobile/features/auth/domain/auth_tokens.dart';
@@ -59,15 +60,33 @@ class ApiClient {
       return;
     }
 
+    final AuthTokens tokens;
     try {
-      final AuthTokens tokens = await _refreshCoordinator.refreshSingleFlight();
-      request.extra[_retryMarker] = true;
-      request.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
-      if (request.data is FormData) {
-        request.data = (request.data as FormData).clone();
-      }
+      tokens = await _refreshCoordinator.refreshSingleFlight();
+    } on Object catch (refreshError) {
+      handler.next(
+        refreshError is ApiException && !isSessionRejection(refreshError)
+            ? DioException(
+                requestOptions: request,
+                error: refreshError,
+                message: refreshError.userMessage,
+              )
+            : error,
+      );
+      return;
+    }
+
+    request.extra[_retryMarker] = true;
+    request.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
+    if (request.data is FormData) {
+      request.data = (request.data as FormData).clone();
+    }
+    try {
       final Response<dynamic> response = await dio.fetch<dynamic>(request);
       handler.resolve(response);
+    } on DioException catch (retryError) {
+      // Report why the retried request failed instead of the original 401.
+      handler.next(retryError);
     } on Object {
       handler.next(error);
     }
@@ -81,6 +100,9 @@ class ApiClient {
         path.endsWith('/auth/logout');
   }
 }
+
+/// Image uploads can take far longer than a JSON request on mobile data.
+const Duration mobileUploadSendTimeout = Duration(seconds: 90);
 
 BaseOptions createMobileApiOptions(AppConfig config) => BaseOptions(
   baseUrl: config.apiBaseUrl,

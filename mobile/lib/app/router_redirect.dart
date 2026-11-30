@@ -15,7 +15,9 @@ String? resolveAppRedirect({
   // The entry screen persists the code before authentication redirects run.
   if (isInviteEntry) return null;
 
-  if (authState.isBootstrapping) return isSplash ? null : '/splash';
+  if (authState.isBootstrapping || authState.isBootstrapFailed) {
+    return isSplash ? null : '/splash';
+  }
   if (authState.isLoading) return null;
 
   if (authState.isAuthenticated) {

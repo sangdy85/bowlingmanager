@@ -26,11 +26,17 @@ flutter run --dart-define=APP_ENV=production
 flutter run --dart-define=API_BASE_URL=https://example.com/api/mobile/v1
 ```
 
-Release builds default to production, so the standard APK command is:
+Release builds default to production. Push notifications are compiled out
+unless the build turns them on, so a store release must be built with
+`FCM_ENABLED=true` and the real `android/app/google-services.json` in place
+(see `docs/mobile-notifications-qa-046.md`):
 
 ```shell
-flutter build apk --release
+flutter build appbundle --release --dart-define=FCM_ENABLED=true
 ```
+
+A build without `FCM_ENABLED=true` still works, but it never registers for or
+shows push notifications. Use it only for internal testing.
 
 `APP_ENV=development` cannot switch a release build to the emulator URL. A
 release `API_BASE_URL` override is accepted only when it is a valid HTTPS URL.
@@ -98,6 +104,13 @@ separate **app signing key** and uses it to sign APKs delivered to users. Keep
 the upload key even after enrollment because future releases must still be
 authenticated. Follow Google's upload-key reset process if it is compromised or
 lost; that does not replace the Play-managed app signing key.
+
+Invite links (`https://www.bowlingmanager.co.kr/invite/team/...`) open the app
+only when `public/.well-known/assetlinks.json` lists the SHA-256 fingerprint of
+the key that signed the installed APK. With Play App Signing that is the
+**app signing key** shown on the app signing page in Play Console (App
+integrity), not the upload key. Keep both fingerprints in the file so that
+Play-delivered and locally signed builds verify.
 
 ### Backup policy
 

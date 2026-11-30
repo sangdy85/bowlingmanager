@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:bowlingmanager_mobile/core/network/api_exception.dart';
 import 'package:bowlingmanager_mobile/features/auth/application/auth_providers.dart';
 import 'package:bowlingmanager_mobile/features/auth/application/auth_state.dart';
 import 'package:bowlingmanager_mobile/features/notifications/data/notification_api.dart';
@@ -107,6 +108,7 @@ abstract interface class MobileNotificationPlatform {
   Future<AuthorizationStatus> getAuthorizationStatus();
   Future<AuthorizationStatus> requestPermission();
   Future<String?> getToken();
+  Future<void> deleteToken();
   Stream<String> get onTokenRefresh;
   Stream<MobilePushMessage> get onMessageOpenedApp;
   Stream<MobilePushMessage> get onForegroundMessage;
@@ -160,6 +162,9 @@ class FirebaseMobileNotificationPlatform implements MobileNotificationPlatform {
 
   @override
   Future<String?> getToken() => FirebaseMessaging.instance.getToken();
+
+  @override
+  Future<void> deleteToken() => FirebaseMessaging.instance.deleteToken();
 
   @override
   Stream<String> get onTokenRefresh =>
@@ -263,7 +268,9 @@ class MobileNotificationCoordinator {
   final Set<String> _shownForegroundMessageIds = <String>{};
   bool _initialized = false;
   bool _authenticated = false;
+  String? _userId;
   String? _registeredUserId;
+  Future<void>? _registration;
   String? _token;
   String? _pendingPath;
   void Function(String path)? _navigate;
@@ -285,6 +292,8 @@ class MobileNotificationCoordinator {
         _token = token;
         if (_authenticated) unawaited(_replaceToken(previous, token));
       });
+      // The user may already be signed in by the time the token arrives.
+      unawaited(_syncRegistration());
       _openedSubscription = _platform.onMessageOpenedApp.listen(
         (message) => _open(message.data),
       );
@@ -305,9 +314,8 @@ class MobileNotificationCoordinator {
     );
     if (permission == MobileNotificationPermission.enabled) {
       _token = await _platform.getToken();
-      if (_authenticated && _token != null) {
-        await _api.registerDevice(_token!);
-      }
+      _registeredUserId = null;
+      await _syncRegistration();
     }
     return permission;
   }
@@ -318,23 +326,74 @@ class MobileNotificationCoordinator {
   }
 
   Future<void> handleAuthState(AuthState state) async {
+    // Loading states (login/logout in progress) keep the previous decision.
+    if (state.isLoading) return;
+    final bool wasAuthenticated = _authenticated;
     _authenticated = state.isAuthenticated;
     if (_authenticated) {
-      final userId = state.user?.id;
-      if (_token != null && userId != null && _registeredUserId != userId) {
-        try {
-          await _api.registerDevice(_token!);
-          _registeredUserId = userId;
-        } on Object {
-          // Registration is retried on a later authenticated rebuild/token refresh.
-        }
-      }
+      _userId = state.user?.id;
+      await _syncRegistration();
       if (_pendingPath case final path?) {
         _pendingPath = null;
         _navigate?.call(path);
       }
     } else {
+      _userId = null;
+      if (wasAuthenticated && _registeredUserId != null) {
+        // The session ended without an explicit device revoke (for example an
+        // expired session). The server still sends this user's notifications
+        // to the current token, so drop it and start fresh for the next user.
+        _registeredUserId = null;
+        await _rotateToken();
+      }
       _registeredUserId = null;
+    }
+  }
+
+  Future<void> _syncRegistration() {
+    final Future<void>? active = _registration;
+    if (active != null) return active;
+    late final Future<void> registration;
+    registration = _register().whenComplete(() {
+      if (identical(_registration, registration)) _registration = null;
+    });
+    _registration = registration;
+    return registration;
+  }
+
+  Future<void> _register() async {
+    final String? userId = _userId;
+    final String? token = _token;
+    if (!_authenticated || token == null || userId == null) return;
+    if (_registeredUserId == userId) return;
+    try {
+      await _api.registerDevice(token);
+      _registeredUserId = userId;
+    } on ApiException catch (error) {
+      if (error.code != 'DEVICE_TOKEN_CONFLICT') return;
+      // This phone's token still belongs to a previous account. A new token
+      // stops that account's notifications here and lets this user register.
+      await _rotateToken();
+      final String? fresh = _token;
+      if (fresh == null || fresh == token || !_authenticated) return;
+      try {
+        await _api.registerDevice(fresh);
+        _registeredUserId = _userId;
+      } on Object {
+        // Registration is retried on a later authenticated rebuild/token refresh.
+      }
+    } on Object {
+      // Registration is retried on a later authenticated rebuild/token refresh.
+    }
+  }
+
+  Future<void> _rotateToken() async {
+    if (!_initialized) return;
+    try {
+      await _platform.deleteToken();
+      _token = await _platform.getToken();
+    } on Object {
+      // Keep the current token; the server disables it once FCM rejects it.
     }
   }
 
@@ -344,6 +403,7 @@ class MobileNotificationCoordinator {
         await _api.revokeDevice(previous);
       }
       await _api.registerDevice(current);
+      _registeredUserId = _userId;
     } on Object {
       // Token synchronization must not interrupt the authenticated app session.
     }
