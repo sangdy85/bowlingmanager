@@ -47,7 +47,7 @@ export default function PrivacyPolicy() {
           <p className="mb-2">회사는 회원가입, 고객 문의, 서비스 제공을 위해 아래와 같은 필요한 개인정보를 수집하고 있습니다.</p>
           <ul className="list-disc ml-6 space-y-1 text-slate-600">
             <li><strong>필수 수집 항목</strong>: 이메일 주소, 비밀번호, 닉네임/이름, 사용자 역할(일반/관리자)</li>
-            <li><strong>소셜 가입 시</strong>: 구글/네이버 고유 식별자(ID), 프로필 이메일</li>
+            <li><strong>소셜 가입 시</strong>: 구글/네이버/카카오 고유 식별자(ID), 프로필 이메일, 닉네임(카카오)</li>
             <li><strong>서비스 이용 과정 자동 생성 항목</strong>: IP 주소, 서비스 방문 및 이용 기록, 접속 로그, 쿠키(Cookie), 기기 브라우저 정보</li>
           </ul>
         </div>
@@ -64,7 +64,7 @@ export default function PrivacyPolicy() {
           </ul>
         </div>
 
-        <div><h2>사진 인식·모바일 알림·공개 계산기</h2><p>AI 점수판 인식 기능은 요청한 이미지와 인식에 필요한 정보를 Google Gemini 서비스에 전송합니다. 저장 전 인식 결과를 확인하세요. 모바일 푸시에는 등록한 기기 토큰이 사용되며 Firebase Cloud Messaging을 통해 전달됩니다.</p><p>공개 평균 계산기에 입력한 점수는 브라우저에서만 계산하며 저장하거나 서버·분석도구로 전송하지 않습니다.</p></div>
+        <div><h2>사진 인식·모바일 알림·공개 계산기</h2><p>AI 점수판 인식 기능은 요청한 이미지와 인식에 필요한 정보를 Google Gemini 서비스에 전송합니다. 저장 전 인식 결과를 확인하세요. 모바일 푸시에는 등록한 기기 토큰이 사용되며 Firebase Cloud Messaging을 통해 전달됩니다.</p><p>카카오톡 공유를 사용하면 공유할 제목·설명·링크와 앱에서 만든 공유 카드 이미지가 카카오 서버로 전송됩니다.</p><p>공개 평균 계산기에 입력한 점수는 브라우저에서만 계산하며 저장하거나 서버·분석도구로 전송하지 않습니다.</p></div>
         <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-3">
           <h3 className="text-lg font-extrabold text-blue-900 mb-2 border-l-4 border-blue-600 pl-3">
             3. Google AdSense 및 제3자 광고 쿠키 안내

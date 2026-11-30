@@ -2,6 +2,7 @@ import 'package:bowlingmanager_mobile/core/storage/secure_storage.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/auth_api.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/auth_repository.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/current_user_api.dart';
+import 'package:bowlingmanager_mobile/features/auth/data/kakao_sign_in.dart';
 import 'package:bowlingmanager_mobile/features/auth/domain/auth_tokens.dart';
 import 'package:bowlingmanager_mobile/features/auth/domain/auth_user.dart';
 
@@ -69,6 +70,16 @@ class FakeAuthApi implements AuthApi {
     return loginResult;
   }
 
+  String? kakaoAccessToken;
+
+  @override
+  Future<AuthTokens> loginWithKakao(String kakaoAccessToken) async {
+    loginCount += 1;
+    this.kakaoAccessToken = kakaoAccessToken;
+    if (loginError case final Object error) throw error;
+    return loginResult;
+  }
+
   @override
   Future<void> logout(String refreshToken) async {
     logoutCount += 1;
@@ -126,6 +137,16 @@ class FakeAuthRepository implements AuthRepository {
     return loginResult;
   }
 
+  String? kakaoAccessToken;
+
+  @override
+  Future<AuthUser> loginWithKakao(String kakaoAccessToken) async {
+    loginCount += 1;
+    this.kakaoAccessToken = kakaoAccessToken;
+    if (loginError case final Object error) throw error;
+    return loginResult;
+  }
+
   @override
   Future<AuthUser> refreshCurrentUser() async {
     refreshCount += 1;
@@ -141,5 +162,18 @@ class FakeAuthRepository implements AuthRepository {
     logoutCount += 1;
     if (pendingLogout case final Future<void> pending) await pending;
     if (logoutError case final Object error) throw error;
+  }
+}
+
+class FakeKakaoSignIn implements KakaoSignIn {
+  String token = 'kakao-access-token';
+  Object? error;
+  int callCount = 0;
+
+  @override
+  Future<String> obtainAccessToken() async {
+    callCount += 1;
+    if (error case final Object currentError) throw currentError;
+    return token;
   }
 }

@@ -6,6 +6,7 @@ import 'package:bowlingmanager_mobile/features/auth/application/auth_state.dart'
 import 'package:bowlingmanager_mobile/features/auth/data/auth_api.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/auth_repository.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/current_user_api.dart';
+import 'package:bowlingmanager_mobile/features/auth/data/kakao_sign_in.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/refresh_coordinator.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,6 +64,10 @@ final Provider<AuthRepository> authRepositoryProvider =
         ref.watch(refreshCoordinatorProvider),
       );
     });
+
+final Provider<KakaoSignIn> kakaoSignInProvider = Provider<KakaoSignIn>(
+  (Ref ref) => const SdkKakaoSignIn(),
+);
 
 final NotifierProvider<AuthController, AuthState> authControllerProvider =
     NotifierProvider<AuthController, AuthState>(AuthController.new);

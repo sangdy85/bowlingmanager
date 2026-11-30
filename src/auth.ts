@@ -3,8 +3,10 @@ import { authConfig } from "./auth.config";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import Naver from "next-auth/providers/naver";
+import Kakao from "next-auth/providers/kakao";
 import prisma from "@/lib/prisma";
 import { checkCredentials } from "@/lib/credentials-auth";
+import { findOrCreateSocialUser, isSocialProvider } from "@/lib/social-user";
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
     ...authConfig,
@@ -20,6 +22,12 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         Naver({
             clientId: process.env.NAVER_CLIENT_ID,
             clientSecret: process.env.NAVER_CLIENT_SECRET,
+        }),
+        Kakao({
+            // REST API key of the Kakao developer app.
+            clientId: process.env.KAKAO_CLIENT_ID,
+            // Kakao "Client Secret" (보안 > Client Secret). Required when it is enabled.
+            clientSecret: process.env.KAKAO_CLIENT_SECRET,
         }),
         Credentials({
             name: "Email",
@@ -63,38 +71,19 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     ],
     callbacks: {
         ...authConfig.callbacks,
-        async signIn({ user, account }) {
-            if (account?.provider === "google" || account?.provider === "naver") {
-                if (!user.email) return false;
-
-                const rawName = user.name || "사용자";
-                const cleanName = rawName.replace(/\s/g, '');
-
-                const existingUser = await prisma.user.findUnique({
-                    where: { email: user.email }
-                });
-
-                if (!existingUser) {
-                    await prisma.user.create({
-                        data: {
-                            email: user.email,
-                            name: cleanName,
-                            password: null,
-                            emailVerified: new Date(),
-                            role: "USER"
-                        }
-                    });
-                    if (process.env.GA4_ENABLED === "true") {
-                        await import("@/lib/signup-analytics.server").then(module => module.markSignupComplete()).catch(() => {});
-                    }
-                } else {
-                    if (!existingUser.emailVerified) {
-                        await prisma.user.update({
-                            where: { email: user.email },
-                            data: { emailVerified: new Date() }
-                        });
+        async signIn({ user, account, profile }) {
+            if (isSocialProvider(account?.provider)) {
+                if (!user.email) {
+                    return account?.provider === "kakao" ? "/login?error=KakaoEmailRequired" : false;
+                }
+                if (account?.provider === "kakao") {
+                    // Accounts are linked by email, so only accept an email Kakao has verified.
+                    const kakaoAccount = (profile as { kakao_account?: { is_email_verified?: boolean; is_email_valid?: boolean } } | undefined)?.kakao_account;
+                    if (kakaoAccount?.is_email_verified !== true || kakaoAccount?.is_email_valid !== true) {
+                        return "/login?error=KakaoEmailRequired";
                     }
                 }
+                await findOrCreateSocialUser(user.email, user.name);
             }
             return true;
         },
@@ -109,7 +98,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         async jwt({ token, user, account }) {
             if (user) {
                 token.provider = account?.provider || "credentials";
-                if (account && (account.provider === "google" || account.provider === "naver")) {
+                if (account && isSocialProvider(account.provider)) {
                     const dbUser = await prisma.user.findUnique({
                         where: { email: user.email! }
                     });

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import YearSelector from "@/components/YearSelector";
 import CopyButton from "@/components/CopyButton";
+import KakaoShareButton from "@/components/share/KakaoShareButton";
+import { toSiteUrl } from "@/lib/kakao-share";
 import LeaveTeamButton from "@/components/LeaveTeamButton";
 import { leaveTeam } from "@/app/actions/team";
 import TeamBoardSection from "@/components/board/TeamBoardSection";
@@ -139,6 +141,13 @@ export default async function TeamDetailPage({ searchParams, params }: TeamPageP
                     <div className={styles.codeRow}>
                         <span>초대 코드: <code className={styles.code}>{team.code}</code></span>
                         <CopyButton text={team.code} />
+                        <KakaoShareButton
+                            label="카카오톡으로 초대"
+                            title={`${team.name} 동호회에 초대합니다`}
+                            description="BowlingManager에서 정모 일정, 점수 기록, 시즌 순위를 함께 확인하세요."
+                            url={toSiteUrl(`/invite/team/${encodeURIComponent(team.code)}`)}
+                            buttonTitle="동호회 가입하기"
+                        />
                     </div>
                 </div>
 

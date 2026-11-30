@@ -98,6 +98,12 @@ export default function SettingsPage() {
                                     네이버 로그인 계정
                                 </>
                             )}
+                            {session?.user?.provider === 'kakao' && (
+                                <>
+                                    <span className={styles.kakaoBadge} aria-hidden="true">K</span>
+                                    카카오 로그인 계정
+                                </>
+                            )}
                             {session?.user?.provider === 'credentials' && (
                                 <span className="text-primary font-medium">일반 이메일 가입 계정</span>
                             )}

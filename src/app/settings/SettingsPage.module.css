@@ -163,6 +163,20 @@
   font-weight: 900;
 }
 
+.kakaoBadge {
+  display: inline-flex;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-right: 4px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.2rem;
+  background: #fee500;
+  color: #000000;
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+
 @media (max-width: 600px) {
   .page {
     padding: 0.9rem 0.75rem 2rem;

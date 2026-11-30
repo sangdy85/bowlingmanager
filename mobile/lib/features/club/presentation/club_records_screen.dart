@@ -1035,6 +1035,7 @@ class _ActivityFeedCardState extends ConsumerState<_ActivityFeedCard> {
                         ? null
                         : () => showClubResultSharePreview(
                             context: context,
+                            teamId: widget.request.teamId,
                             data: ClubResultShareData.fromActivity(
                               activity: activity,
                               clubName: widget.clubName,

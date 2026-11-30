@@ -1,5 +1,7 @@
 'use client';
 
+import KakaoShareButton from "@/components/share/KakaoShareButton";
+import { toSiteUrl } from "@/lib/kakao-share";
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { deletePost, getPost } from '@/app/actions/board';
@@ -95,6 +97,12 @@ export default function PostDetail({ postId, teamId, onBack }: PostDetailProps) 
             </div>
 
             <div className={styles.backArea}>
+                <KakaoShareButton
+                    title={post.title}
+                    description={String(post.content ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || "동호회 게시판에 새 글이 올라왔습니다."}
+                    url={toSiteUrl(`/team/${encodeURIComponent(teamId)}`)}
+                    buttonTitle="게시판에서 보기"
+                />
                 <button
                     onClick={onBack}
                     className="btn btn-secondary"

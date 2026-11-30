@@ -11,6 +11,8 @@ abstract interface class AuthRepository {
 
   Future<AuthUser> login(String email, String password);
 
+  Future<AuthUser> loginWithKakao(String kakaoAccessToken);
+
   Future<AuthUser> refreshCurrentUser();
 
   Future<void> logout();
@@ -53,7 +55,15 @@ class MobileAuthRepository implements AuthRepository {
 
   @override
   Future<AuthUser> login(String email, String password) async {
-    final AuthTokens tokens = await _authApi.login(email, password);
+    return _completeLogin(await _authApi.login(email, password));
+  }
+
+  @override
+  Future<AuthUser> loginWithKakao(String kakaoAccessToken) async {
+    return _completeLogin(await _authApi.loginWithKakao(kakaoAccessToken));
+  }
+
+  Future<AuthUser> _completeLogin(AuthTokens tokens) async {
     await _storage.saveTokens(
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,

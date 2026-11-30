@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 abstract interface class AuthApi {
   Future<AuthTokens> login(String email, String password);
 
+  Future<AuthTokens> loginWithKakao(String kakaoAccessToken);
+
   Future<AuthTokens> refresh(String refreshToken);
 
   Future<void> logout(String refreshToken);
@@ -20,6 +22,13 @@ class MobileAuthApi implements AuthApi {
     return _requestTokens('/auth/login', <String, String>{
       'email': email,
       'password': password,
+    });
+  }
+
+  @override
+  Future<AuthTokens> loginWithKakao(String kakaoAccessToken) async {
+    return _requestTokens('/auth/kakao', <String, String>{
+      'accessToken': kakaoAccessToken,
     });
   }
 

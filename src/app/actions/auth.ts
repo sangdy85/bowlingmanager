@@ -294,7 +294,7 @@ export async function resetPassword(email: string, code: string, newPassword: st
     }
 }
 
-export async function signInWithProvider(provider: "google" | "naver", destination?: string) {
+export async function signInWithProvider(provider: "google" | "naver" | "kakao", destination?: string) {
     try {
         await signIn(provider, { redirectTo: loginRedirectDestination(destination) });
     } catch (error: any) {

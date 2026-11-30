@@ -50,6 +50,9 @@ TEST_USER_EMAIL=me@example.com TEST_USER_PASSWORD=... node scripts/create-test-u
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | ✓ | 인증·비밀번호 재설정 메일 발송 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | 선택 | Google 로그인 |
 | `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` | 선택 | Naver 로그인 |
+| `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` | 선택 | 웹 카카오 로그인 (REST API 키 / Client Secret) |
+| `KAKAO_APP_ID` | 선택 | 앱 카카오 로그인 토큰 검증용 숫자 앱 ID |
+| `NEXT_PUBLIC_KAKAO_JS_KEY` | 선택 | 웹 카카오톡 공유 (JavaScript 키, 빌드 시 반영) |
 | `GOOGLE_API_KEY` | 선택 | Gemini 점수표 인식 |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | 선택 | 앱 푸시 알림 발송 |
 | `MOBILE_PUSH_WORKER_SECRET` | 선택 | `/api/internal/mobile-notifications/*` 호출용 Bearer 키 |

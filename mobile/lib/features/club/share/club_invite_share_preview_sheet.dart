@@ -2,6 +2,8 @@ import 'package:bowlingmanager_mobile/core/theme/app_colors.dart';
 import 'package:bowlingmanager_mobile/core/theme/app_text_styles.dart';
 import 'package:bowlingmanager_mobile/features/club/share/club_invite_share_card.dart';
 import 'package:bowlingmanager_mobile/features/club/share/club_invite_share_data.dart';
+import 'package:bowlingmanager_mobile/shared/share/kakao_talk_share_button.dart';
+import 'package:bowlingmanager_mobile/shared/share/kakao_talk_share_service.dart';
 import 'package:bowlingmanager_mobile/shared/share/share_image_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +18,7 @@ Future<void> showClubInviteSharePreview({
   required ClubInviteShareData data,
   ShareImageService service = const FlutterShareImageService(),
   InviteClipboardWriter clipboardWriter = copyClubInviteUrlToClipboard,
+  KakaoTalkShareService kakaoService = const SdkKakaoTalkShareService(),
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -30,6 +33,7 @@ Future<void> showClubInviteSharePreview({
         data: data,
         service: service,
         clipboardWriter: clipboardWriter,
+        kakaoService: kakaoService,
       ),
     ),
   );
@@ -40,12 +44,14 @@ class ClubInviteSharePreviewSheet extends StatefulWidget {
     required this.data,
     required this.service,
     this.clipboardWriter = copyClubInviteUrlToClipboard,
+    this.kakaoService = const SdkKakaoTalkShareService(),
     super.key,
   });
 
   final ClubInviteShareData data;
   final ShareImageService service;
   final InviteClipboardWriter clipboardWriter;
+  final KakaoTalkShareService kakaoService;
 
   @override
   State<ClubInviteSharePreviewSheet> createState() =>
@@ -86,6 +92,20 @@ class _ClubInviteSharePreviewSheetState
     } finally {
       if (mounted) setState(() => _isSharing = false);
     }
+  }
+
+  Future<KakaoTalkShareContent> _kakaoContent() async {
+    if (!isValidClubInviteUrl(widget.data.inviteUrl)) {
+      throw StateError('Invalid invite URL');
+    }
+    return KakaoTalkShareContent(
+      title: '${widget.data.clubName} 동호회에 초대합니다',
+      description:
+          '회원 ${widget.data.memberCount}명 · BowlingManager에서 정모 일정과 시즌 순위를 함께 확인하세요.',
+      link: Uri.parse(widget.data.inviteUrl),
+      buttonTitle: '동호회 가입하기',
+      imagePng: await captureBoundaryPng(_boundaryKey),
+    );
   }
 
   Future<void> _copy() async {
@@ -180,6 +200,14 @@ class _ClubInviteSharePreviewSheetState
                 label: Text(_isSharing ? '이미지 준비 중' : '공유하기'),
               ),
             ),
+            if (widget.kakaoService.isEnabled) ...<Widget>[
+              const SizedBox(height: 8),
+              KakaoTalkShareButton(
+                service: widget.kakaoService,
+                enabled: !_isBusy,
+                buildContent: _kakaoContent,
+              ),
+            ],
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
