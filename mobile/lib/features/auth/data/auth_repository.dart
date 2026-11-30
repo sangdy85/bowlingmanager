@@ -13,9 +13,19 @@ abstract interface class AuthRepository {
 
   Future<AuthUser> loginWithKakao(String kakaoAccessToken);
 
+  Future<AuthUser> loginWithApple({
+    required String identityToken,
+    required String rawNonce,
+    String? givenName,
+    String? familyName,
+  });
+
   Future<AuthUser> refreshCurrentUser();
 
   Future<void> logout();
+
+  /// Deletes the account on the server, then forgets the local tokens.
+  Future<void> deleteAccount();
 }
 
 class MobileAuthRepository implements AuthRepository {
@@ -66,6 +76,23 @@ class MobileAuthRepository implements AuthRepository {
     return _completeLogin(await _authApi.loginWithKakao(kakaoAccessToken));
   }
 
+  @override
+  Future<AuthUser> loginWithApple({
+    required String identityToken,
+    required String rawNonce,
+    String? givenName,
+    String? familyName,
+  }) async {
+    return _completeLogin(
+      await _authApi.loginWithApple(
+        identityToken: identityToken,
+        rawNonce: rawNonce,
+        givenName: givenName,
+        familyName: familyName,
+      ),
+    );
+  }
+
   Future<AuthUser> _completeLogin(AuthTokens tokens) async {
     await _storage.saveTokens(
       accessToken: tokens.accessToken,
@@ -82,6 +109,12 @@ class MobileAuthRepository implements AuthRepository {
 
   @override
   Future<AuthUser> refreshCurrentUser() => _currentUserApi.me();
+
+  @override
+  Future<void> deleteAccount() async {
+    await _currentUserApi.deleteAccount();
+    await _storage.clearTokens();
+  }
 
   @override
   Future<void> logout() async {

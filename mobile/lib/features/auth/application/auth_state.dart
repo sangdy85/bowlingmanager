@@ -2,7 +2,14 @@ import 'package:bowlingmanager_mobile/features/auth/domain/auth_user.dart';
 
 enum AuthStatus { loading, authenticated, unauthenticated, error }
 
-enum AuthOperation { bootstrap, login, kakaoLogin, logout }
+enum AuthOperation {
+  bootstrap,
+  login,
+  kakaoLogin,
+  appleLogin,
+  logout,
+  deleteAccount,
+}
 
 class AuthState {
   const AuthState._({

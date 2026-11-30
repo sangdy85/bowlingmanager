@@ -92,3 +92,46 @@ test('/me hides internal database errors', async () => {
         console.error = originalError;
     }
 });
+
+function loadDeleteRoute({ userId = 'user-1', ownedTeams = [], deletedCount = 1 } = {}) {
+    const calls = { deleteMany: [] };
+    const route = loadTs('src/app/api/mobile/v1/me/route.ts', {
+        '@/lib/mobile-api/auth': { getMobileApiUserId: async () => userId },
+        '@/lib/prisma': {
+            team: { findMany: async args => { calls.teamQuery = args; return ownedTeams; } },
+            user: {
+                findUnique: async () => null,
+                deleteMany: async args => { calls.deleteMany.push(args); return { count: deletedCount }; },
+            },
+        },
+    });
+    return { route, calls };
+}
+
+const deleteRequest = new Request('https://example.test/api/mobile/v1/me', { method: 'DELETE' });
+
+test('DELETE /me requires authentication and deletes nothing without it', async () => {
+    const fixture = loadDeleteRoute({ userId: null });
+    const response = await fixture.route.DELETE(deleteRequest);
+    assert.equal(response.status, 401);
+    assert.deepEqual(fixture.calls.deleteMany, []);
+});
+
+test('DELETE /me deletes only the authenticated user', async () => {
+    const fixture = loadDeleteRoute();
+    const response = await fixture.route.DELETE(deleteRequest);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { success: true, data: { deleted: true } });
+    assert.deepEqual(fixture.calls.deleteMany, [{ where: { id: 'user-1' } }]);
+    assert.deepEqual(fixture.calls.teamQuery.where, { ownerId: 'user-1', isActive: true });
+});
+
+test('DELETE /me refuses while the user still owns an active team', async () => {
+    const fixture = loadDeleteRoute({ ownedTeams: [{ name: '스트라이크' }] });
+    const response = await fixture.route.DELETE(deleteRequest);
+    assert.equal(response.status, 409);
+    const body = await response.json();
+    assert.equal(body.error.code, 'OWNS_TEAMS');
+    assert.match(body.error.message, /스트라이크/);
+    assert.deepEqual(fixture.calls.deleteMany, []);
+});

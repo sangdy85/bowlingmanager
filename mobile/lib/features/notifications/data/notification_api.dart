@@ -1,6 +1,14 @@
 import 'package:bowlingmanager_mobile/core/network/api_exception.dart';
 import 'package:bowlingmanager_mobile/features/notifications/domain/mobile_notification.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+/// Push platform reported to the server. FCM tokens are used on both
+/// platforms; iOS delivery goes through APNs behind FCM.
+String mobilePushPlatform([TargetPlatform? platform]) =>
+    (platform ?? defaultTargetPlatform) == TargetPlatform.iOS
+    ? 'IOS'
+    : 'ANDROID';
 
 class NotificationApi {
   NotificationApi(this._dio);
@@ -9,13 +17,13 @@ class NotificationApi {
   Future<void> registerDevice(String token) async => _mutate(
     '/push/devices',
     'POST',
-    <String, Object>{'token': token, 'platform': 'ANDROID'},
+    <String, Object>{'token': token, 'platform': mobilePushPlatform()},
   );
 
   Future<void> revokeDevice(String token) async => _mutate(
     '/push/devices',
     'DELETE',
-    <String, Object>{'token': token, 'platform': 'ANDROID'},
+    <String, Object>{'token': token, 'platform': mobilePushPlatform()},
   );
 
   Future<List<MobileNotificationItem>> list() async {
