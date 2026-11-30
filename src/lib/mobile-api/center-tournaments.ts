@@ -109,8 +109,8 @@ export function dedupeTournamentsByName<T extends TournamentLike>(tournaments: T
     return Array.from(byName.values());
 }
 
-function nextInteractiveRound<R extends RoundLike>(tournament: TournamentLike & { leagueRounds: R[] }, now: Date) {
-    const rounds = tournament.leagueRounds.map(round => ({ round, status: roundStatus(tournament, round, now) }));
+function nextInteractiveRound<R extends RoundLike>(tournament: TournamentLike, leagueRounds: R[], now: Date) {
+    const rounds = leagueRounds.map(round => ({ round, status: roundStatus(tournament, round, now) }));
     return rounds.find(item => item.status === "OPEN" || item.status === "CLOSED" || item.status === "ONGOING")
         || rounds.find(item => item.status === "UPCOMING")
         || null;
@@ -221,7 +221,7 @@ export async function getMobileCenter(userId: string, centerId: string, now = ne
     });
     const tournaments = dedupeTournamentsByName(center.tournaments as any[]).map((tournament: any) => {
         const status = tournamentStatus(tournament, now);
-        const nextRound = tournament.type === "EVENT" ? null : nextInteractiveRound(tournament, now);
+        const nextRound = tournament.type === "EVENT" ? null : nextInteractiveRound(tournament, tournament.leagueRounds as Array<RoundLike & { _count: { participants: number } }>, now);
         const registeredRoundIds = new Set<string>((tournament.registrations[0]?.roundParticipations || []).map((row: any) => row.roundId));
         return {
             id: tournament.id,
