@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:bowlingmanager_mobile/core/config/app_config.dart';
 import 'package:bowlingmanager_mobile/core/network/api_client.dart';
+import 'package:bowlingmanager_mobile/core/network/api_exception.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/auth_api.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/refresh_coordinator.dart';
 import 'package:dio/dio.dart';
@@ -146,6 +147,55 @@ void main() {
       expect(storage.accessToken, isNull);
       expect(storage.refreshToken, isNull);
       expect(authenticationFailures, 1);
+
+      client.dio.close(force: true);
+      authDio.close(force: true);
+    },
+  );
+
+  test(
+    'refresh network failure keeps tokens and reports the network error',
+    () async {
+      final MemoryTokenStorage storage = MemoryTokenStorage()
+        ..accessToken = 'expired-access'
+        ..refreshToken = 'refresh-1';
+      var authenticationFailures = 0;
+
+      final FakeHttpClientAdapter adapter = FakeHttpClientAdapter((
+        options,
+      ) async {
+        if (options.uri.path.endsWith('/auth/refresh')) {
+          throw DioException.connectionError(
+            requestOptions: options,
+            reason: 'offline',
+          );
+        }
+        return jsonResponse(401, unauthorizedEnvelope);
+      });
+      final Dio authDio = Dio(createMobileApiOptions(config))
+        ..httpClientAdapter = adapter;
+      final RefreshCoordinator coordinator = RefreshCoordinator(
+        MobileAuthApi(authDio),
+        storage,
+        () => authenticationFailures += 1,
+      );
+      final ApiClient client = ApiClient(
+        storage,
+        coordinator,
+        config: config,
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+
+      final DioException error = await client.dio
+          .get<dynamic>('/resource')
+          .then<DioException>(
+            (_) => throw StateError('expected failure'),
+            onError: (Object error) => error as DioException,
+          );
+      expect(ApiException.fromDio(error).kind, ApiErrorKind.networkUnavailable);
+      expect(storage.accessToken, 'expired-access');
+      expect(storage.refreshToken, 'refresh-1');
+      expect(authenticationFailures, 0);
 
       client.dio.close(force: true);
       authDio.close(force: true);

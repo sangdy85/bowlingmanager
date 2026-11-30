@@ -80,7 +80,11 @@ String? mobileNotificationPath(Map<String, dynamic> data) {
   return switch (target) {
     'LANE_DRAW' => '/club/$encodedTeamId/events/$encodedEventId/draw',
     'EVENT_DETAIL' => '/club/$encodedTeamId/events/$encodedEventId',
-    'INDIVIDUAL_GROUP' || 'TEAM_DRAFT' || 'TEAM_DETAIL' || 'EVENT_VOTING' =>
+    'INDIVIDUAL_GROUP' ||
+    'TEAM_DRAFT' ||
+    'TEAM_DETAIL' ||
+    'EVENT_VOTING' ||
+    'COMPETITION_RESULT' =>
       '/club/$encodedTeamId/events/$encodedEventId?section=competition',
     _ => '/club/$encodedTeamId/events/$encodedEventId',
   };

@@ -1,3 +1,4 @@
+import 'package:bowlingmanager_mobile/core/network/api_client.dart';
 import 'package:bowlingmanager_mobile/core/network/api_exception.dart';
 import 'package:bowlingmanager_mobile/features/capture/domain/capture_models.dart';
 import 'package:dio/dio.dart';
@@ -59,7 +60,10 @@ class MobileCaptureApi implements CaptureApi {
       final Response<dynamic> response = await _dio.post<dynamic>(
         '/ocr/scoreboard',
         data: formData,
-        options: Options(receiveTimeout: _scoreboardReceiveTimeout),
+        options: Options(
+          sendTimeout: mobileUploadSendTimeout,
+          receiveTimeout: _scoreboardReceiveTimeout,
+        ),
       );
       final Map<String, dynamic> data = _readData(response.data);
       final Object? players = data['players'];

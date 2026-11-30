@@ -108,6 +108,20 @@ test('new device registration trusts only the authenticated user', async () => {
   assert.equal(store.state.device.revokedAt, null);
 });
 
+test('iOS devices register with the IOS platform and unknown platforms are rejected', async () => {
+  const store = createDeviceStore();
+  const service = loadService(store.prisma);
+  const device = await service.registerMobilePushDevice('user-1', {
+    token: 'ios-token-1234567890123456', platform: 'IOS',
+  });
+  assert.equal(device.platform, 'IOS');
+  assert.equal(store.state.device.platform, 'IOS');
+  await assert.rejects(
+    service.registerMobilePushDevice('user-1', { token: 'web-token-1234567890123456', platform: 'WEB' }),
+    error => error.code === 'INVALID_DEVICE',
+  );
+});
+
 test('same user registration re-enables its revoked device', async () => {
   const store = createDeviceStore();
   const service = loadService(store.prisma);
@@ -316,6 +330,7 @@ test('worker sends Android high priority notification and safe navigation data',
     priority: 'high',
     notification: { channelId: 'bowlingmanager_competition', sound: 'default' },
   });
+  assert.deepEqual(sentMessage.apns, { payload: { aps: { sound: 'default' } } });
   assert.deepEqual(sentMessage.data, {
     type: 'LANE_ASSIGNED', teamId: 'team-1', eventId: 'event-1', chargeId: '', target: 'LANE_DRAW',
   });

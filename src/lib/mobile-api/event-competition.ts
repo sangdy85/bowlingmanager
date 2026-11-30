@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { enqueueMobileNotifications, MOBILE_NOTIFICATION_TYPES } from "@/lib/mobile-api/notifications";
+import { enqueueCompetitionResultNotifications } from "@/lib/mobile-api/meetup-notifications";
 import { recordEventAdminAudit } from "@/lib/mobile-api/event-admin-audit";
 import { readRankPoints } from "@/lib/mobile-api/bowler-hidden";
 import {
@@ -390,6 +391,7 @@ async function publish(actorUserId: string, teamId: string, eventId: string) {
             competitionStatus: "PUBLISHED", eventPublishedAt: publishedAt, eventPublishedSnapshot: snapshot,
         } });
         if (updated.count !== 1) throw stateError();
+        await enqueueCompetitionResultNotifications(tx, fresh);
     });
     return { status: "PUBLISHED" };
 }

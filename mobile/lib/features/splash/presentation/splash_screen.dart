@@ -1,11 +1,15 @@
 import 'package:bowlingmanager_mobile/core/theme/app_colors.dart';
+import 'package:bowlingmanager_mobile/features/auth/application/auth_providers.dart';
+import 'package:bowlingmanager_mobile/features/auth/application/auth_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SplashScreen extends StatelessWidget {
+class SplashScreen extends ConsumerWidget {
   const SplashScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AuthState authState = ref.watch(authControllerProvider);
     return Scaffold(
       body: DecoratedBox(
         decoration: const BoxDecoration(
@@ -41,6 +45,28 @@ class SplashScreen extends StatelessWidget {
                     height: 1.5,
                   ),
                 ),
+                if (authState.isBootstrapFailed) ...<Widget>[
+                  const SizedBox(height: 32),
+                  Text(
+                    authState.errorMessage ?? '네트워크 연결을 확인해주세요.',
+                    key: const Key('splash-bootstrap-error'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    key: const Key('splash-retry'),
+                    onPressed: () =>
+                        ref.read(authControllerProvider.notifier).bootstrap(),
+                    child: const Text('다시 시도'),
+                  ),
+                  TextButton(
+                    key: const Key('splash-sign-in-again'),
+                    onPressed: () =>
+                        ref.read(authControllerProvider.notifier).logout(),
+                    child: const Text('다른 계정으로 로그인'),
+                  ),
+                ],
               ],
             ),
           ),

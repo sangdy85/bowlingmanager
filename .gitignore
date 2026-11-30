@@ -53,6 +53,7 @@ next-env.d.ts
 /scratch/
 
 mobile/android/app/google-services.json
+mobile/ios/Runner/GoogleService-Info.plist
 *.db.bak
 
 # user uploads and data exports (never commit real member data)

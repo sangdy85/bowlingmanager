@@ -119,6 +119,8 @@ class _DashboardContent extends StatelessWidget {
           ],
           const SizedBox(height: 18),
           _NextEventCard(event: dashboard.nextEvent, userId: userId),
+          const SizedBox(height: 12),
+          const _CenterTournamentsCard(),
           const SizedBox(height: 26),
           const _SectionTitle(title: '나의 동호회 순위'),
           const SizedBox(height: 12),
@@ -455,6 +457,25 @@ class _NextEventCardState extends ConsumerState<_NextEventCard> {
       '/club/${Uri.encodeComponent(event.teamId)}/events/${Uri.encodeComponent(event.eventId)}?section=$section',
     );
   }
+}
+
+class _CenterTournamentsCard extends StatelessWidget {
+  const _CenterTournamentsCard();
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: ListTile(
+      key: const Key('home-center-tournaments'),
+      leading: const Icon(Icons.emoji_events_rounded, color: AppColors.warning),
+      title: const Text(
+        '볼링장 · 대회',
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: const Text('상주리그 순위, 챔프전·이벤트전 결과와 레인 배정'),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => context.push('/centers'),
+    ),
+  );
 }
 
 class _ActionLine extends StatelessWidget {

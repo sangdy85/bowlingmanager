@@ -37,6 +37,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final AuthUser? user = authState.user;
     final bool isLoggingOut =
         authState.isLoading && authState.operation == AuthOperation.logout;
+    final bool isDeletingAccount =
+        authState.isLoading &&
+        authState.operation == AuthOperation.deleteAccount;
 
     if (user == null) {
       return const Center(child: CircularProgressIndicator());
@@ -184,6 +187,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 : const Icon(Icons.logout_rounded),
             label: Text(isLoggingOut ? '로그아웃 중' : '로그아웃'),
           ),
+          const SizedBox(height: 8),
+          TextButton(
+            key: const Key('profile-delete-account'),
+            onPressed: isLoggingOut || isDeletingAccount
+                ? null
+                : _confirmDeleteAccount,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+            ),
+            child: Text(isDeletingAccount ? '탈퇴 처리 중...' : '계정 탈퇴'),
+          ),
         ],
       ),
     );
@@ -210,6 +224,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     setState(() => _profileRefreshError = profileError);
   }
 
+  Future<void> _confirmDeleteAccount() async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('계정을 탈퇴할까요?'),
+        content: const Text(
+          '탈퇴하면 점수 기록, 동호회 가입 정보와 작성한 글이 모두 영구적으로 삭제되며 되돌릴 수 없습니다.\n\n'
+          '동호회를 소유하고 있다면 먼저 소유권을 넘기거나 동호회를 삭제해야 합니다.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            key: const Key('profile-delete-account-confirm'),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('탈퇴하기'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final String? error = await ref
+        .read(authControllerProvider.notifier)
+        .deleteAccount();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? '계정이 삭제되었습니다. 그동안 이용해주셔서 감사합니다.')),
+    );
+  }
+
   Future<void> _requestNotificationPermission() async {
     final coordinator = ref.read(notificationCoordinatorProvider);
     if (coordinator.permission == MobileNotificationPermission.unavailable) {
@@ -225,10 +273,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(denied ? 'Android 알림 설정' : '경기 운영 알림'),
+        title: Text(denied ? '알림 설정' : '경기 운영 알림'),
         content: Text(
           denied
-              ? '알림 권한이 거부되었습니다. Android 설정에서 볼링매니저 알림을 허용해주세요.'
+              ? '알림 권한이 거부되었습니다. 휴대폰 설정에서 볼링매니저 알림을 허용해주세요.'
               : '레인 추첨, 조 편성, 팀 드래프트와 이벤트 투표 시작을 알려드립니다.',
         ),
         actions: <Widget>[
@@ -238,7 +286,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(denied ? 'Android 설정 열기' : '알림 허용'),
+            child: Text(denied ? '설정 열기' : '알림 허용'),
           ),
         ],
       ),
@@ -247,9 +295,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (denied) {
         final opened = await coordinator.openNotificationSettings();
         if (!opened && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Android 알림 설정을 열지 못했습니다.')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('알림 설정을 열지 못했습니다.')));
         }
         return;
       }
@@ -277,9 +324,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   void _showWebUrlError() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('웹 페이지를 열지 못했습니다. 잠시 후 다시 시도해주세요.'),
-      ),
+      const SnackBar(content: Text('웹 페이지를 열지 못했습니다. 잠시 후 다시 시도해주세요.')),
     );
   }
 }
@@ -287,7 +332,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 String _notificationPermissionLabel(MobileNotificationPermission value) =>
     switch (value) {
       MobileNotificationPermission.enabled => '허용됨',
-      MobileNotificationPermission.denied => '거부됨 · Android 설정에서 변경할 수 있습니다.',
+      MobileNotificationPermission.denied => '거부됨 · 휴대폰 설정에서 변경할 수 있습니다.',
       MobileNotificationPermission.notDetermined => '알림을 받으려면 권한을 허용해주세요.',
       MobileNotificationPermission.unavailable => 'Firebase 설정 필요',
     };

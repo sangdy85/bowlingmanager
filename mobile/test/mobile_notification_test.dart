@@ -28,6 +28,7 @@ void main() {
         'TEAM_DRAFT': '/club/team-1/events/event-1?section=competition',
         'TEAM_DETAIL': '/club/team-1/events/event-1?section=competition',
         'EVENT_VOTING': '/club/team-1/events/event-1?section=competition',
+        'COMPETITION_RESULT': '/club/team-1/events/event-1?section=competition',
       };
       for (final entry in expected.entries) {
         expect(
@@ -275,6 +276,77 @@ void main() {
     },
   );
 
+  test('registers the device when the token arrives after sign-in', () async {
+    final platform = _FakeNotificationPlatform()
+      ..token = 'fcm-token-123456789012345';
+    final api = _FakeNotificationApi();
+    final coordinator = MobileNotificationCoordinator(
+      api,
+      platform: platform,
+      enabled: true,
+    );
+    // The app reports the signed-in user before Firebase has a token.
+    await coordinator.handleAuthState(const AuthState.authenticated(_user));
+    expect(api.registered, isEmpty);
+    await coordinator.initialize((_) {});
+    await Future<void>.delayed(Duration.zero);
+    expect(api.registered, <String>['fcm-token-123456789012345']);
+    // Further rebuilds do not register the same user again.
+    await coordinator.handleAuthState(const AuthState.authenticated(_user));
+    expect(api.registered, hasLength(1));
+    coordinator.dispose();
+    await platform.dispose();
+  });
+
+  test(
+    'a token held by another account is replaced and registered fresh',
+    () async {
+      final platform = _FakeNotificationPlatform()
+        ..token = 'old-token-123456789012345'
+        ..nextToken = () => 'new-token-123456789012345';
+      final api = _FakeNotificationApi()
+        ..conflictingTokens.add('old-token-123456789012345');
+      final coordinator = MobileNotificationCoordinator(
+        api,
+        platform: platform,
+        enabled: true,
+      );
+      await coordinator.initialize((_) {});
+      await coordinator.handleAuthState(const AuthState.authenticated(_user));
+      expect(platform.deleteTokenCount, 1);
+      expect(api.registered, <String>['new-token-123456789012345']);
+      coordinator.dispose();
+      await platform.dispose();
+    },
+  );
+
+  test(
+    'an expired session drops the token so the next user starts clean',
+    () async {
+      final platform = _FakeNotificationPlatform()
+        ..token = 'old-token-123456789012345'
+        ..nextToken = () => 'new-token-123456789012345';
+      final api = _FakeNotificationApi();
+      final coordinator = MobileNotificationCoordinator(
+        api,
+        platform: platform,
+        enabled: true,
+      );
+      await coordinator.initialize((_) {});
+      await coordinator.handleAuthState(const AuthState.authenticated(_user));
+      expect(api.registered, <String>['old-token-123456789012345']);
+      await coordinator.handleAuthState(const AuthState.unauthenticated());
+      expect(platform.deleteTokenCount, 1);
+      await coordinator.handleAuthState(const AuthState.authenticated(_user));
+      expect(api.registered, <String>[
+        'old-token-123456789012345',
+        'new-token-123456789012345',
+      ]);
+      coordinator.dispose();
+      await platform.dispose();
+    },
+  );
+
   test(
     'malformed local payload and malformed navigation data are ignored',
     () async {
@@ -499,6 +571,7 @@ class _FakeNotificationApi extends NotificationApi {
   _FakeNotificationApi({this.items = const <MobileNotificationItem>[]})
     : super(Dio());
   final List<MobileNotificationItem> items;
+  final Set<String> conflictingTokens = <String>{};
   final List<String> registered = <String>[];
   final List<String> revoked = <String>[];
   final List<String> markedRead = <String>[];
@@ -510,7 +583,16 @@ class _FakeNotificationApi extends NotificationApi {
   Future<void> markRead(String id) async => markedRead.add(id);
 
   @override
-  Future<void> registerDevice(String token) async => registered.add(token);
+  Future<void> registerDevice(String token) async {
+    if (conflictingTokens.contains(token)) {
+      throw const ApiException(
+        kind: ApiErrorKind.unknown,
+        userMessage: '이 기기는 다른 계정에 등록되어 있습니다.',
+        code: 'DEVICE_TOKEN_CONFLICT',
+      );
+    }
+    registered.add(token);
+  }
 
   @override
   Future<void> revokeDevice(String token) async => revoked.add(token);
@@ -539,6 +621,15 @@ class _FakeNotificationPlatform implements MobileNotificationPlatform {
 
   @override
   Future<String?> getToken() async => token;
+
+  int deleteTokenCount = 0;
+  String? Function()? nextToken;
+
+  @override
+  Future<void> deleteToken() async {
+    deleteTokenCount += 1;
+    token = nextToken?.call();
+  }
 
   @override
   Future<void> initialize({

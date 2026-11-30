@@ -66,6 +66,30 @@ void main() {
     );
   });
 
+  test('a failed bootstrap stays on splash so the user can retry', () {
+    const AuthState failed = AuthState.bootstrapFailed('네트워크 연결을 확인해주세요.');
+    const OnboardingState onboarding = OnboardingState(
+      isInitialized: true,
+      completed: true,
+    );
+    expect(
+      resolveAppRedirect(
+        authState: failed,
+        onboardingState: onboarding,
+        location: '/splash',
+      ),
+      isNull,
+    );
+    expect(
+      resolveAppRedirect(
+        authState: failed,
+        onboardingState: onboarding,
+        location: '/login',
+      ),
+      '/splash',
+    );
+  });
+
   test('authenticated join intent routes once to club join', () {
     expect(
       resolveAppRedirect(

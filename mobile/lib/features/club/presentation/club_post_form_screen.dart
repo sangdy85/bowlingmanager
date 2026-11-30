@@ -1,3 +1,4 @@
+import 'package:bowlingmanager_mobile/features/club/data/club_post_image_picker.dart';
 import 'package:bowlingmanager_mobile/features/auth/application/auth_providers.dart';
 import 'package:bowlingmanager_mobile/features/capture/domain/capture_models.dart';
 import 'package:bowlingmanager_mobile/features/club/application/club_expansion_providers.dart';
@@ -132,6 +133,13 @@ class _ClubPostFormScreenState extends ConsumerState<ClubPostFormScreen> {
                       .read(clubPostImagePickerProvider)
                       .pickImages();
                   if (!mounted || images.isEmpty) return;
+                  if (images.any(
+                    (image) =>
+                        image.bytes.lengthInBytes > clubPostImageMaxBytes,
+                  )) {
+                    setState(() => _errorMessage = '이미지는 한 장당 5MB 이하여야 합니다.');
+                    return;
+                  }
                   setState(() {
                     _newImages = <CaptureImageData>[..._newImages, ...images];
                     _errorMessage = null;

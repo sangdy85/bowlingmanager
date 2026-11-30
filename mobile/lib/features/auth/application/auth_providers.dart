@@ -3,6 +3,7 @@ import 'package:bowlingmanager_mobile/core/network/api_client.dart';
 import 'package:bowlingmanager_mobile/core/storage/secure_storage.dart';
 import 'package:bowlingmanager_mobile/features/auth/application/auth_controller.dart';
 import 'package:bowlingmanager_mobile/features/auth/application/auth_state.dart';
+import 'package:bowlingmanager_mobile/features/auth/data/apple_sign_in_service.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/auth_api.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/auth_repository.dart';
 import 'package:bowlingmanager_mobile/features/auth/data/current_user_api.dart';
@@ -68,6 +69,8 @@ final Provider<AuthRepository> authRepositoryProvider =
 final Provider<KakaoSignIn> kakaoSignInProvider = Provider<KakaoSignIn>(
   (Ref ref) => const SdkKakaoSignIn(),
 );
+final Provider<AppleSignInService> appleSignInServiceProvider =
+    Provider<AppleSignInService>((Ref ref) => NativeAppleSignInService());
 
 final NotifierProvider<AuthController, AuthState> authControllerProvider =
     NotifierProvider<AuthController, AuthState>(AuthController.new);

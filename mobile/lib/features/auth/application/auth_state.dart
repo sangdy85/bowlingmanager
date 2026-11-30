@@ -2,7 +2,14 @@ import 'package:bowlingmanager_mobile/features/auth/domain/auth_user.dart';
 
 enum AuthStatus { loading, authenticated, unauthenticated, error }
 
-enum AuthOperation { bootstrap, login, kakaoLogin, logout }
+enum AuthOperation {
+  bootstrap,
+  login,
+  kakaoLogin,
+  appleLogin,
+  logout,
+  deleteAccount,
+}
 
 class AuthState {
   const AuthState._({
@@ -24,6 +31,16 @@ class AuthState {
   const AuthState.error(String message)
     : this._(status: AuthStatus.error, errorMessage: message);
 
+  /// The stored session could not be checked because of a transient failure
+  /// (offline, timeout, server error). The tokens are kept so a retry can
+  /// resume the session without signing in again.
+  const AuthState.bootstrapFailed(String message)
+    : this._(
+        status: AuthStatus.error,
+        operation: AuthOperation.bootstrap,
+        errorMessage: message,
+      );
+
   final AuthStatus status;
   final AuthOperation? operation;
   final AuthUser? user;
@@ -32,5 +49,7 @@ class AuthState {
   bool get isLoading => status == AuthStatus.loading;
   bool get isBootstrapping =>
       status == AuthStatus.loading && operation == AuthOperation.bootstrap;
+  bool get isBootstrapFailed =>
+      status == AuthStatus.error && operation == AuthOperation.bootstrap;
   bool get isAuthenticated => status == AuthStatus.authenticated;
 }

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Bowlingmanager Mobile</string>
+	<string>볼링매니저</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -45,12 +45,22 @@
 		<string>kakaolink</string>
 		<string>kakaoplus</string>
 	</array>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>점수판을 촬영하여 점수를 인식하기 위해 카메라를 사용합니다.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>점수 공유 이미지를 사진 보관함에 저장하기 위해 사용합니다.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>점수판 이미지를 선택하여 점수를 인식하기 위해 사진 보관함을 사용합니다.</string>
+	<string>점수판 이미지나 게시글 사진을 선택하기 위해 사진 보관함을 사용합니다.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

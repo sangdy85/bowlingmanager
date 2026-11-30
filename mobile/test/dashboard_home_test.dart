@@ -67,7 +67,7 @@ void main() {
     await _pumpAuthenticatedApp(tester, repository);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('리그'),
+      find.text('대회'),
       500,
       scrollable: find.byType(Scrollable).first,
     );

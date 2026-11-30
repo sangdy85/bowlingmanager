@@ -1,3 +1,4 @@
+import 'package:bowlingmanager_mobile/features/club/data/club_post_image_picker.dart';
 import 'package:bowlingmanager_mobile/features/auth/application/auth_providers.dart';
 import 'package:bowlingmanager_mobile/features/club/application/club_expansion_providers.dart';
 import 'package:bowlingmanager_mobile/features/club/application/club_providers.dart';
@@ -995,7 +996,9 @@ class _RankingImageManagerState extends ConsumerState<_RankingImageManager> {
   ) async {
     final images = await ref.read(clubPostImagePickerProvider).pickImages();
     if (images.isEmpty || !mounted) return;
-    if (images.any((image) => image.bytes.lengthInBytes > 5 * 1024 * 1024)) {
+    if (images.any(
+      (image) => image.bytes.lengthInBytes > clubPostImageMaxBytes,
+    )) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('순위표 이미지는 파일당 5MB 이하여야 합니다.')),
       );
