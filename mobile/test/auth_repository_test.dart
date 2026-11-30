@@ -92,6 +92,62 @@ void main() {
     },
   );
 
+  test(
+    'refresh network failure keeps tokens and does not end the session',
+    () async {
+      storage
+        ..accessToken = 'expired-access'
+        ..refreshToken = 'valid-refresh';
+      authApi.refreshError = const ApiException(
+        kind: ApiErrorKind.networkUnavailable,
+        userMessage: '네트워크 연결을 확인해주세요.',
+      );
+      var authenticationFailures = 0;
+      coordinator = RefreshCoordinator(
+        authApi,
+        storage,
+        () => authenticationFailures += 1,
+      );
+
+      await expectLater(
+        coordinator.refreshSingleFlight(),
+        throwsA(isA<ApiException>()),
+      );
+      expect(storage.clearCount, 0);
+      expect(storage.refreshToken, 'valid-refresh');
+      expect(authenticationFailures, 0);
+    },
+  );
+
+  test('bootstrap offline keeps the stored session for a retry', () async {
+    storage
+      ..accessToken = 'existing-access'
+      ..refreshToken = 'existing-refresh';
+    userApi.error = const ApiException(
+      kind: ApiErrorKind.networkUnavailable,
+      userMessage: '네트워크 연결을 확인해주세요.',
+    );
+
+    await expectLater(repository.bootstrap(), throwsA(isA<ApiException>()));
+    expect(storage.clearCount, 0);
+    expect(storage.accessToken, 'existing-access');
+    expect(storage.refreshToken, 'existing-refresh');
+  });
+
+  test('bootstrap rejected by the server clears tokens', () async {
+    storage
+      ..accessToken = 'existing-access'
+      ..refreshToken = 'existing-refresh';
+    userApi.error = const ApiException(
+      kind: ApiErrorKind.unauthorized,
+      userMessage: '로그인이 필요합니다.',
+    );
+
+    expect(await repository.bootstrap(), isNull);
+    expect(storage.accessToken, isNull);
+    expect(storage.refreshToken, isNull);
+  });
+
   test('logout calls the API and always clears local tokens', () async {
     storage
       ..accessToken = 'existing-access'

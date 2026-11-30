@@ -47,9 +47,12 @@ class MobileAuthRepository implements AuthRepository {
         await _refreshCoordinator.refreshSingleFlight();
       }
       return await _currentUserApi.me();
-    } on Object {
+    } on Object catch (error) {
+      // Keep the session through transient failures such as opening the app
+      // offline; only an explicit rejection signs the user out.
+      if (!isSessionRejection(error)) rethrow;
       await _storage.clearTokens();
-      rethrow;
+      return null;
     }
   }
 

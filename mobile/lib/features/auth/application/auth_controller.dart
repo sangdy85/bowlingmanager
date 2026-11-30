@@ -31,8 +31,12 @@ class AuthController extends Notifier<AuthState> {
       state = user == null
           ? const AuthState.unauthenticated()
           : AuthState.authenticated(user);
+    } on ApiException catch (error) {
+      state = AuthState.bootstrapFailed(error.userMessage);
     } on Object {
-      state = const AuthState.unauthenticated();
+      state = const AuthState.bootstrapFailed(
+        '로그인 정보를 확인하지 못했습니다. 잠시 후 다시 시도해주세요.',
+      );
     }
   }
 

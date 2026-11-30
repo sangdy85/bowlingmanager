@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bowlingmanager_mobile/core/network/api_client.dart';
 import 'package:bowlingmanager_mobile/core/network/api_exception.dart';
 import 'package:bowlingmanager_mobile/features/capture/domain/capture_models.dart';
 import 'package:bowlingmanager_mobile/features/club/domain/club_expansion_models.dart';
@@ -220,6 +221,7 @@ class ClubExpansionApi {
           contentType: DioMediaType.parse(image.mimeType),
         ),
       }),
+      options: Options(sendTimeout: mobileUploadSendTimeout),
     );
   });
 
@@ -378,9 +380,10 @@ class ClubExpansionApi {
           )
           .toList(growable: false),
     });
+    final options = Options(sendTimeout: mobileUploadSendTimeout);
     final response = postId == null
-        ? await _dio.post<dynamic>(path, data: form)
-        : await _dio.patch<dynamic>(path, data: form);
+        ? await _dio.post<dynamic>(path, data: form, options: options)
+        : await _dio.patch<dynamic>(path, data: form, options: options);
     return _data(response.data)['postId'] as String;
   });
   Future<Uint8List> fetchPostImage(

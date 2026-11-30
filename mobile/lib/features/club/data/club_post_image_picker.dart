@@ -1,6 +1,11 @@
 import 'package:bowlingmanager_mobile/features/capture/domain/capture_models.dart';
 import 'package:image_picker/image_picker.dart';
 
+const double clubPostImageMaxDimension = 2048;
+
+/// Server limit for a single post or ranking image.
+const int clubPostImageMaxBytes = 5 * 1024 * 1024;
+
 abstract interface class ClubPostImagePicker {
   Future<List<CaptureImageData>> pickImages();
 }
@@ -12,7 +17,13 @@ class MobileClubPostImagePicker implements ClubPostImagePicker {
 
   @override
   Future<List<CaptureImageData>> pickImages() async {
-    final files = await _picker.pickMultiImage(imageQuality: 90);
+    // Phone photos are often larger than the server's 5MB-per-image limit and
+    // the server shrinks them to 1200px anyway, so downscale before upload.
+    final files = await _picker.pickMultiImage(
+      maxWidth: clubPostImageMaxDimension,
+      maxHeight: clubPostImageMaxDimension,
+      imageQuality: 85,
+    );
     return Future.wait(
       files.map((file) async {
         final name = file.name;

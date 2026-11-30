@@ -23,6 +23,9 @@ class ApiException implements Exception {
   final String? code;
 
   factory ApiException.fromDio(DioException error) {
+    // The API client forwards a failed token refresh as the request's error so
+    // callers see the real cause (for example a lost connection).
+    if (error.error case final ApiException forwarded) return forwarded;
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
