@@ -10,6 +10,7 @@ import {
     formatEventDate, GAME_FEE_LABELS, todayKst,
 } from "@/lib/club-web/event-types";
 import LaneSlotDialog from "./LaneSlotDialog";
+import CompetitionCard from "./CompetitionCard";
 
 type Filter = "ATTENDING" | "NOT_ATTENDING" | "UNANSWERED" | "GUESTS";
 
@@ -120,10 +121,9 @@ export default function ClubEventDetail({ teamId, eventId }: { teamId: string; e
                 <LaneDrawCard event={event} manager={manager} busy={busy} base={base} run={run} />
             )}
 
-            {event.competition && (
-                <div className={styles.notice}>
-                    Bowler Hidden {COMPETITION_LABELS[event.competition.type ?? ""] ?? "대회"}의 조 편성, 투표, 점수 입력은 곧 웹에도 추가됩니다. 지금은 앱에서 진행해주세요.
-                </div>
+            {event.competition?.enabled && event.competition.type && (
+                <CompetitionCard teamId={teamId} eventId={eventId} type={event.competition.type}
+                    mode={event.competition.mode} parentStatus={event.competition.status} manager={manager} onChanged={reload} />
             )}
 
             {event.attendanceEnabled && event.attendance && (
