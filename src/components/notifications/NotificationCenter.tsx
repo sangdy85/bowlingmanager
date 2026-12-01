@@ -1,5 +1,6 @@
 'use client';
 
+import { WEB_FINANCE_ENABLED } from "@/lib/club-web/features";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import styles from "@/components/club/club.module.css";
@@ -26,7 +27,7 @@ export function notificationHref(item: Pick<NotificationItem, "teamId" | "eventI
     const eventId = safe(item.eventId);
     const chargeId = safe(item.data?.chargeId);
     if (!teamId) return "/notifications";
-    if (chargeId) return `/team/${teamId}/finance/${chargeId}`;
+    if (chargeId && WEB_FINANCE_ENABLED) return `/team/${teamId}/finance/${chargeId}`;
     return eventId ? `/team/${teamId}/events/${eventId}` : `/team/${teamId}`;
 }
 
