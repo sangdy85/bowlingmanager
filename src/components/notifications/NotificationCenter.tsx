@@ -20,11 +20,13 @@ type NotificationItem = {
 
 type Page = { items: NotificationItem[]; pagination: { page: number; totalPages: number } };
 
-export function notificationHref(item: Pick<NotificationItem, "teamId" | "eventId">): string {
-    const safe = (value: string | null) => value && /^[A-Za-z0-9_-]+$/.test(value) ? value : null;
+export function notificationHref(item: Pick<NotificationItem, "teamId" | "eventId" | "data">): string {
+    const safe = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9_-]+$/.test(value) ? value : null;
     const teamId = safe(item.teamId);
     const eventId = safe(item.eventId);
+    const chargeId = safe(item.data?.chargeId);
     if (!teamId) return "/notifications";
+    if (chargeId) return `/team/${teamId}/finance/${chargeId}`;
     return eventId ? `/team/${teamId}/events/${eventId}` : `/team/${teamId}`;
 }
 

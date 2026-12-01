@@ -376,7 +376,9 @@ function parseWebPushSubscription(value: unknown): WebPushSubscription | null {
 export function webNotificationPath(data: Record<string, unknown>): string {
     const teamId = typeof data.teamId === "string" && /^[A-Za-z0-9_-]+$/.test(data.teamId) ? data.teamId : null;
     const eventId = typeof data.eventId === "string" && /^[A-Za-z0-9_-]+$/.test(data.eventId) ? data.eventId : null;
+    const chargeId = typeof data.chargeId === "string" && /^[A-Za-z0-9_-]+$/.test(data.chargeId) ? data.chargeId : null;
     if (!teamId) return "/notifications";
+    if (chargeId) return `/team/${teamId}/finance/${chargeId}`;
     if (eventId) return `/team/${teamId}/events/${eventId}`;
     return `/team/${teamId}`;
 }

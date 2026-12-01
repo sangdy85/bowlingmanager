@@ -497,6 +497,7 @@ test('web notification links stay inside the site', () => {
   const service = loadService({});
   assert.equal(service.webNotificationPath({ teamId: 't1', eventId: 'e1' }), '/team/t1/events/e1');
   assert.equal(service.webNotificationPath({ teamId: 't1' }), '/team/t1');
+  assert.equal(service.webNotificationPath({ teamId: 't1', chargeId: 'c1', eventId: null }), '/team/t1/finance/c1');
   assert.equal(service.webNotificationPath({ teamId: '//evil.example', eventId: 'x' }), '/notifications');
   assert.equal(service.webNotificationPath({}), '/notifications');
 });
