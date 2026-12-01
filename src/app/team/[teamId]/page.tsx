@@ -19,6 +19,7 @@ import { DashboardShell } from "@/components/dashboard/DashboardUI";
 import { getRegularAttendanceStarts, teamActivityDateKey } from "@/lib/team-records";
 import ClubNav from "@/components/club/ClubNav";
 import UpcomingEventCard from "@/components/club/events/UpcomingEventCard";
+import PushToggleCard from "@/components/notifications/PushToggleCard";
 
 interface TeamPageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -234,7 +235,10 @@ export default async function TeamDetailPage({ searchParams, params }: TeamPageP
             ) : (
                 <>
                     {!isSuperAdmin || team.members.some(m => m.userId === session.user.id) ? (
-                        <UpcomingEventCard teamId={teamId} />
+                        <>
+                            <UpcomingEventCard teamId={teamId} />
+                            <PushToggleCard compact />
+                        </>
                     ) : null}
 
                     {/* Team Board Section */}

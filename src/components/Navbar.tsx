@@ -5,6 +5,8 @@ import styles from './Navbar.module.css';
 import { useState } from 'react';
 import { signOut } from 'next-auth/react';
 import { usePathname } from 'next/navigation';
+import NotificationBell from './notifications/NotificationBell';
+import { disablePush } from '@/lib/club-web/web-push';
 
 export default function NavbarClient({ isLoggedIn, userRole }: { isLoggedIn: boolean, userRole?: string }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -25,6 +27,8 @@ export default function NavbarClient({ isLoggedIn, userRole }: { isLoggedIn: boo
     console.log('Logout button clicked');
     closeMenu();
     try {
+      // Stop this browser's web push so the next account doesn't receive this account's alerts.
+      await disablePush().catch(() => undefined);
       console.log('Attempting signOut...');
       await signOut({ callbackUrl: '/login', redirect: true });
       console.log('signOut call completed');
@@ -39,6 +43,8 @@ export default function NavbarClient({ isLoggedIn, userRole }: { isLoggedIn: boo
         <Link href="/" className={styles.logo} onClick={closeMenu}>
           BowlingManager
         </Link>
+
+        {isLoggedIn && <NotificationBell className={styles.bell} onNavigate={closeMenu} />}
 
         <button className={styles.menuToggle} onClick={toggleMenu} aria-label="메뉴 열기 또는 닫기" aria-expanded={isOpen} aria-controls="main-navigation">
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -78,6 +84,7 @@ export default function NavbarClient({ isLoggedIn, userRole }: { isLoggedIn: boo
                   <Link href="/inquiry" className={styles.link} onClick={closeMenu}>문의하기</Link>
                 </>
               )}
+              <Link href="/notifications" className={styles.link} onClick={closeMenu}>알림</Link>
               <Link href="/settings" className={styles.link} onClick={closeMenu}>계정 설정</Link>
               <button
                 type="button"

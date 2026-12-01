@@ -430,3 +430,73 @@ test('notification source declares all required trigger types and transaction en
     assert.doesNotMatch(source, /deliverPendingMobileNotifications|firebase-admin/);
   }
 });
+
+const WEB_SUBSCRIPTION = {
+  endpoint: 'https://web.push.apple.com/QGxkVb-example-endpoint',
+  expirationTime: null,
+  keys: { p256dh: 'BOr-public-key-example', auth: 'auth-secret-example' },
+};
+
+test('web push subscriptions register as normalized WEB devices and insecure endpoints are rejected', async () => {
+  const store = createDeviceStore();
+  const service = loadService(store.prisma);
+  const device = await service.registerMobilePushDevice('user-1', { token: JSON.stringify(WEB_SUBSCRIPTION), platform: 'WEB' });
+  assert.equal(device.platform, 'WEB');
+  assert.deepEqual(JSON.parse(store.state.device.token), {
+    endpoint: WEB_SUBSCRIPTION.endpoint, keys: WEB_SUBSCRIPTION.keys,
+  });
+  await service.revokeMobilePushDevice('user-1', { token: WEB_SUBSCRIPTION, platform: 'WEB' });
+  assert.equal(store.state.device.enabled, false);
+  await assert.rejects(
+    service.registerMobilePushDevice('user-1', {
+      token: JSON.stringify({ ...WEB_SUBSCRIPTION, endpoint: 'http://insecure.example/push' }), platform: 'WEB',
+    }),
+    error => error.code === 'INVALID_DEVICE',
+  );
+});
+
+test('worker sends WEB deliveries through web push with a safe in-site link, and a gone subscription disables the device', async () => {
+  const deliveryUpdates = [];
+  const deviceUpdates = [];
+  const token = JSON.stringify({ endpoint: WEB_SUBSCRIPTION.endpoint, keys: WEB_SUBSCRIPTION.keys });
+  const rows = ['ok', 'gone'].map((name, index) => ({
+    id: `delivery-${name}`, deviceId: `device-${index}`, status: 'PENDING', retryCount: 0,
+    device: { id: `device-${index}`, platform: 'WEB', token },
+    notification: { id: `n-${name}`, title: '레인 추첨이 시작되었습니다', body: '레인을 뽑아주세요.', data: '{"type":"LANE_DRAW_OPENED","teamId":"team-1","eventId":"event-1","target":"LANE_DRAW"}' },
+  }));
+  const tx = {
+    mobileNotificationDelivery: { update: async args => { deliveryUpdates.push(args); } },
+    mobilePushDevice: { update: async args => { deviceUpdates.push(args); } },
+  };
+  const prisma = {
+    mobileNotificationDelivery: {
+      findMany: async () => rows, updateMany: async () => ({ count: 1 }),
+      update: async args => { deliveryUpdates.push(args); },
+    },
+    $transaction: async callback => callback(tx),
+  };
+  const service = loadService(prisma);
+  const payloads = [];
+  let fcmCalls = 0;
+  const result = await service.deliverPendingMobileNotifications(async () => { fcmCalls += 1; }, new Date('2026-12-01T00:00:00Z'), async (subscription, payload) => {
+    payloads.push({ subscription, payload: JSON.parse(payload) });
+    if (payloads.length === 2) throw { code: 'webpush/gone' };
+  });
+  assert.equal(fcmCalls, 0);
+  assert.equal(result.sent, 1);
+  assert.equal(result.disabled, 1);
+  assert.deepEqual(payloads[0].subscription, { endpoint: WEB_SUBSCRIPTION.endpoint, keys: WEB_SUBSCRIPTION.keys });
+  assert.deepEqual(payloads[0].payload, {
+    title: '레인 추첨이 시작되었습니다', body: '레인을 뽑아주세요.', url: '/team/team-1/events/event-1', tag: 'n-ok',
+  });
+  assert.equal(deviceUpdates.length, 1);
+  assert.equal(deviceUpdates[0].where.id, 'device-1');
+});
+
+test('web notification links stay inside the site', () => {
+  const service = loadService({});
+  assert.equal(service.webNotificationPath({ teamId: 't1', eventId: 'e1' }), '/team/t1/events/e1');
+  assert.equal(service.webNotificationPath({ teamId: 't1' }), '/team/t1');
+  assert.equal(service.webNotificationPath({ teamId: '//evil.example', eventId: 'x' }), '/notifications');
+  assert.equal(service.webNotificationPath({}), '/notifications');
+});

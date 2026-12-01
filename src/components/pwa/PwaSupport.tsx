@@ -71,10 +71,10 @@ export default function PwaSupport() {
                 <strong>볼링매니저를 앱처럼 쓰세요</strong>
                 {mode === "ios" ? (
                     <span>
-                        Safari 아래쪽의 <ShareIcon /> 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 선택하면 앱처럼 바로 열 수 있어요.
+                        Safari 아래쪽의 <ShareIcon /> 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 선택하면 앱처럼 열고 알림도 받을 수 있어요.
                     </span>
                 ) : (
-                    <span>홈 화면에 추가하면 앱처럼 바로 열 수 있어요.</span>
+                    <span>홈 화면에 추가하면 앱처럼 열고 알림도 받을 수 있어요.</span>
                 )}
             </div>
             <div className={styles.actions}>
