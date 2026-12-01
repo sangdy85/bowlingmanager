@@ -14,6 +14,8 @@
 .logoutBtn:hover { background: #fff1f2; }
 .menuToggle { display: none; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 1px solid var(--border-strong); border-radius: 10px; color: var(--foreground); background: var(--card); cursor: pointer; }
 .menuToggle:hover { background: var(--surface-soft); }
+.bell { order: 3; flex-shrink: 0; width: 44px; height: 44px; border-radius: 10px; color: var(--foreground); }
+.bell:hover { background: var(--surface-soft); }
 .accountMenu { position: relative; }
 .accountMenu summary { cursor: pointer; list-style: none; }
 .accountMenu summary::-webkit-details-marker { display: none; }
@@ -23,6 +25,7 @@
 @media (max-width: 1199px) {
     .navContent { min-height: 78px; padding: 12px var(--site-gutter); justify-content: space-between; }
     .menuToggle { display: inline-flex; }
+    .bell { order: 0; margin-left: auto; }
     .links { display: none; position: absolute; top: 100%; left: 16px; right: 16px; max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain; flex-direction: column; align-items: stretch; gap: 12px; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 0 0 16px 16px; box-shadow: var(--shadow-md); }
     .linksOpen { display: flex; }
     .primaryLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: auto; }

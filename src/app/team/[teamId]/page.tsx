@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import YearSelector from "@/components/YearSelector";
 import CopyButton from "@/components/CopyButton";
 import KakaoShareButton from "@/components/share/KakaoShareButton";
-import { toSiteUrl } from "@/lib/kakao-share";
+import { toSiteUrl } from "@/lib/site-url";
 import LeaveTeamButton from "@/components/LeaveTeamButton";
 import { leaveTeam } from "@/app/actions/team";
 import TeamBoardSection from "@/components/board/TeamBoardSection";
@@ -17,6 +17,9 @@ import TeamGuestManager from "@/components/TeamGuestManager";
 import styles from "./TeamDetail.module.css";
 import { DashboardShell } from "@/components/dashboard/DashboardUI";
 import { getRegularAttendanceStarts, teamActivityDateKey } from "@/lib/team-records";
+import ClubNav from "@/components/club/ClubNav";
+import UpcomingEventCard from "@/components/club/events/UpcomingEventCard";
+import PushToggleCard from "@/components/notifications/PushToggleCard";
 
 interface TeamPageProps {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -178,6 +181,10 @@ export default async function TeamDetailPage({ searchParams, params }: TeamPageP
                 </div>
             </header>
 
+            <div style={{ marginBottom: '1rem' }}>
+                <ClubNav teamId={teamId} current="home" />
+            </div>
+
             {isManageMode ? (
                 <div className={styles.manageContent}>
                     <div className={styles.manageTabs}>
@@ -227,6 +234,13 @@ export default async function TeamDetailPage({ searchParams, params }: TeamPageP
                 </div>
             ) : (
                 <>
+                    {!isSuperAdmin || team.members.some(m => m.userId === session.user.id) ? (
+                        <>
+                            <UpcomingEventCard teamId={teamId} />
+                            <PushToggleCard compact />
+                        </>
+                    ) : null}
+
                     {/* Team Board Section */}
                     <TeamBoardSection teamId={teamId} recentPosts={recentPosts} />
 

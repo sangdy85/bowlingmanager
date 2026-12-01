@@ -1,6 +1,7 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 import { Prisma, PrismaClient } from "@prisma/client";
+import webpush from "web-push";
 
 import prisma from "@/lib/prisma";
 
@@ -50,8 +51,8 @@ export class MobileNotificationError extends Error {
 
 export async function registerMobilePushDevice(userId: string, value: unknown) {
     const input = asRecord(value);
-    const token = typeof input.token === "string" ? input.token.trim() : "";
     const platform = input.platform;
+    const token = platform === "WEB" ? normalizeWebPushToken(input.token) : typeof input.token === "string" ? input.token.trim() : "";
     if (token.length < 20 || token.length > 4096 || !isMobilePushPlatform(platform)) {
         throw new MobileNotificationError("INVALID_DEVICE", "기기 알림 정보를 확인해주세요.", 400);
     }
@@ -110,7 +111,10 @@ export async function registerMobilePushDevice(userId: string, value: unknown) {
 }
 
 export async function revokeMobilePushDevice(userId: string, value: unknown) {
-    const token = typeof asRecord(value).token === "string" ? String(asRecord(value).token).trim() : "";
+    const input = asRecord(value);
+    const token = input.platform === "WEB"
+        ? normalizeWebPushToken(input.token)
+        : typeof input.token === "string" ? input.token.trim() : "";
     if (!token) throw new MobileNotificationError("INVALID_DEVICE", "기기 알림 정보를 확인해주세요.", 400);
     const result = await prisma.mobilePushDevice.updateMany({
         where: { userId, token, enabled: true },
@@ -260,11 +264,18 @@ type MessageSender = (message: {
     apns: { payload: { aps: { sound: "default" } } };
 }) => Promise<unknown>;
 
-export async function deliverPendingMobileNotifications(send?: MessageSender, now = new Date()) {
+export type WebPushSender = (subscription: WebPushSubscription, payload: string) => Promise<unknown>;
+
+export async function deliverPendingMobileNotifications(send?: MessageSender, now = new Date(), webSend?: WebPushSender | null) {
     const sender = send ?? configuredSender();
-    if (!sender) return { configured: false, attempted: 0, sent: 0, failed: 0, disabled: 0 };
+    const webSender = webSend === undefined ? configuredWebPushSender() : webSend;
+    if (!sender && !webSender) return { configured: false, attempted: 0, sent: 0, failed: 0, disabled: 0 };
+    const platforms = [...(sender ? ["ANDROID", "IOS"] : []), ...(webSender ? ["WEB"] : [])];
+    const deviceFilter = platforms.length === MOBILE_PUSH_PLATFORMS.length
+        ? { enabled: true }
+        : { enabled: true, platform: { in: platforms } };
     const deliveries = await prisma.mobileNotificationDelivery.findMany({
-        where: { status: { in: ["PENDING", "PROCESSING", "FAILED"] }, nextAttemptAt: { lte: now }, device: { enabled: true } },
+        where: { status: { in: ["PENDING", "PROCESSING", "FAILED"] }, nextAttemptAt: { lte: now }, device: deviceFilter },
         orderBy: { createdAt: "asc" }, take: 100,
         include: { notification: true, device: true },
     });
@@ -278,6 +289,20 @@ export async function deliverPendingMobileNotifications(send?: MessageSender, no
         attempted += 1;
         try {
             const data = safeData(delivery.notification.data);
+            if (delivery.device.platform === "WEB") {
+                const subscription = parseWebPushToken(delivery.device.token);
+                if (!subscription || !webSender) throw { code: "webpush/invalid-subscription" };
+                await webSender(subscription, JSON.stringify({
+                    title: delivery.notification.title,
+                    body: delivery.notification.body,
+                    url: webNotificationPath(data),
+                    tag: delivery.notification.id,
+                }));
+                await prisma.mobileNotificationDelivery.update({ where: { id: delivery.id }, data: { status: "SENT", sentAt: now, lastErrorCode: null } });
+                sent += 1;
+                continue;
+            }
+            if (!sender) throw { code: "messaging/not-configured" };
             await sender({
                 token: delivery.device.token,
                 notification: { title: delivery.notification.title, body: delivery.notification.body },
@@ -298,7 +323,8 @@ export async function deliverPendingMobileNotifications(send?: MessageSender, no
             sent += 1;
         } catch (error) {
             const code = providerErrorCode(error);
-            const invalid = code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token";
+            const invalid = code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token" ||
+                code === "webpush/gone" || code === "webpush/invalid-subscription";
             await prisma.$transaction(async (tx) => {
                 await tx.mobileNotificationDelivery.update({ where: { id: delivery.id }, data: {
                     status: "FAILED", retryCount: { increment: 1 }, lastErrorCode: code,
@@ -322,7 +348,65 @@ function configuredSender(): MessageSender | null {
     return (message) => getMessaging(app).send(message);
 }
 
-const MOBILE_PUSH_PLATFORMS = ["ANDROID", "IOS"] as const;
+export type WebPushSubscription = { endpoint: string; keys: { p256dh: string; auth: string } };
+
+/** Web push subscriptions are stored in the device token column as normalized JSON. */
+export function normalizeWebPushToken(value: unknown): string {
+    const parsed = typeof value === "string" ? parseWebPushToken(value) : parseWebPushSubscription(value);
+    return parsed ? JSON.stringify(parsed) : "";
+}
+
+export function parseWebPushToken(token: string): WebPushSubscription | null {
+    try { return parseWebPushSubscription(JSON.parse(token)); } catch { return null; }
+}
+
+function parseWebPushSubscription(value: unknown): WebPushSubscription | null {
+    const record = asRecord(value);
+    const keys = asRecord(record.keys);
+    const endpoint = typeof record.endpoint === "string" ? record.endpoint.trim() : "";
+    const p256dh = typeof keys.p256dh === "string" ? keys.p256dh.trim() : "";
+    const auth = typeof keys.auth === "string" ? keys.auth.trim() : "";
+    let secure = false;
+    try { secure = new URL(endpoint).protocol === "https:"; } catch { secure = false; }
+    if (!secure || !p256dh || !auth || endpoint.length > 2048 || p256dh.length > 512 || auth.length > 256) return null;
+    return { endpoint, keys: { p256dh, auth } };
+}
+
+/** Where a tapped web notification should open. */
+export function webNotificationPath(data: Record<string, unknown>): string {
+    const teamId = typeof data.teamId === "string" && /^[A-Za-z0-9_-]+$/.test(data.teamId) ? data.teamId : null;
+    const eventId = typeof data.eventId === "string" && /^[A-Za-z0-9_-]+$/.test(data.eventId) ? data.eventId : null;
+    const chargeId = typeof data.chargeId === "string" && /^[A-Za-z0-9_-]+$/.test(data.chargeId) ? data.chargeId : null;
+    if (!teamId) return "/notifications";
+    if (chargeId) return `/team/${teamId}/finance/${chargeId}`;
+    if (eventId) return `/team/${teamId}/events/${eventId}`;
+    return `/team/${teamId}`;
+}
+
+export function webPushPublicKey(): string | null {
+    return process.env.WEB_PUSH_VAPID_PUBLIC_KEY?.trim() || null;
+}
+
+function configuredWebPushSender(): WebPushSender | null {
+    const publicKey = webPushPublicKey();
+    const privateKey = process.env.WEB_PUSH_VAPID_PRIVATE_KEY?.trim();
+    if (!publicKey || !privateKey) return null;
+    const subject = process.env.WEB_PUSH_SUBJECT?.trim() || "https://www.bowlingmanager.co.kr";
+    return async (subscription, payload) => {
+        try {
+            return await webpush.sendNotification(subscription, payload, {
+                TTL: 60 * 60 * 24,
+                urgency: "high",
+                vapidDetails: { subject, publicKey, privateKey },
+            });
+        } catch (error) {
+            const status = typeof error === "object" && error !== null && "statusCode" in error ? Number(error.statusCode) : 0;
+            throw { code: status === 404 || status === 410 ? "webpush/gone" : `webpush/http-${status || "error"}` };
+        }
+    };
+}
+
+const MOBILE_PUSH_PLATFORMS = ["ANDROID", "IOS", "WEB"] as const;
 type MobilePushPlatform = (typeof MOBILE_PUSH_PLATFORMS)[number];
 
 function isMobilePushPlatform(value: unknown): value is MobilePushPlatform {

@@ -8,7 +8,9 @@
  */
 
 const KAKAO_SDK_URL = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js";
-export const SITE_ORIGIN = "https://www.bowlingmanager.co.kr";
+import { SITE_ORIGIN, toSiteUrl } from "@/lib/site-url";
+
+export { SITE_ORIGIN, toSiteUrl };
 export const DEFAULT_KAKAO_SHARE_IMAGE = `${SITE_ORIGIN}/images/kakao-share.png`;
 
 type KakaoLink = { mobileWebUrl: string; webUrl: string };
@@ -76,10 +78,6 @@ export type KakaoShareContent = {
     buttonTitle?: string;
     imageUrl?: string;
 };
-
-export function toSiteUrl(pathOrUrl: string): string {
-    return new URL(pathOrUrl, SITE_ORIGIN).toString();
-}
 
 export async function shareToKakaoTalk(content: KakaoShareContent): Promise<void> {
     const key = kakaoJsKey();
