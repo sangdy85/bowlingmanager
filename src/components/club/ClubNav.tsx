@@ -1,5 +1,6 @@
 import Link from "next/link";
 import styles from "./club.module.css";
+import { WEB_FINANCE_ENABLED } from "@/lib/club-web/features";
 
 export type ClubSection = "home" | "events" | "finance" | "season";
 
@@ -9,7 +10,7 @@ export default function ClubNav({ teamId, current }: { teamId: string; current: 
         { key: "home", label: "동호회 홈", href: `/team/${teamId}` },
         { key: "events", label: "일정 · 참석", href: `/team/${teamId}/events` },
         { key: "season", label: "시즌 순위", href: `/team/${teamId}/season` },
-        { key: "finance", label: "회비", href: `/team/${teamId}/finance` },
+        ...(WEB_FINANCE_ENABLED ? [{ key: "finance" as const, label: "회비", href: `/team/${teamId}/finance` }] : []),
     ];
     return (
         <nav className={styles.nav} aria-label="동호회 메뉴">
