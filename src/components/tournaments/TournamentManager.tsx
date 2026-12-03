@@ -354,7 +354,7 @@ export default function TournamentManager({
                         <div className="bg-background p-4 rounded-xl border border-border space-y-4">
                             <h5 className="font-bold text-sm text-primary">개인 시상 및 순위 기준</h5>
                             <div>
-                                <label className="text-xs font-bold block mb-1">개인 시상 최소 참여 횟수 (경기 수)</label>
+                                <label className="text-xs font-bold block mb-1">개인 시상 최소 참여 횟수 (게임 수)</label>
                                 <input
                                     type="number"
                                     className="input h-10 w-full"
@@ -362,7 +362,8 @@ export default function TournamentManager({
                                     onChange={(e) => setRules({ ...rules, awardMinGames: Number(e.target.value) })}
                                 />
                                 <p className="text-[10px] text-secondary-foreground mt-1">
-                                    * 설정한 경기 수(게임 수) 이상 참여한 선수만 시상 대상에 포함됩니다. (기본값: 12)
+                                    * 게임 수 기준입니다 (1주 = 3게임). 현재 설정: {Math.ceil((Number(rules.awardMinGames) || 0) / 3)}주({Number(rules.awardMinGames) || 0}게임) 이상 참여자만 개인 에버/시리즈/단게임 시상 대상입니다.<br />
+                                    * 예: 12주 이상 참여 조건이면 36을 입력하세요. 시즌 초반 진행된 게임 수가 설정값보다 적을 때는 지금까지 모든 게임에 참여한 선수가 대상입니다. (기본값: 12)
                                 </p>
                             </div>
                         </div>

@@ -3,6 +3,7 @@
 import prisma from "@/lib/prisma";
 import { createLeagueIdentityResolver, getLeagueMemberOptions, type LeaguePlayerIdentity } from '@/lib/league-score-identity';
 import { getCenterLeagueMembers } from '@/lib/center-league-identity';
+import { isEligibleForIndividualAward } from '@/lib/league-award-eligibility';
 
 type LeagueScoreIdentity = {
     teamId?: string | null;
@@ -314,34 +315,18 @@ export async function getLeagueLeaderboard(tournamentId: string, roundLimit?: nu
     const teamHighSeries = [...teamStandings].sort((a, b) => b.highSeries - a.highSeries).slice(0, 3);
     const teamHighGame = [...teamStandings].sort((a, b) => b.highGame - a.highGame).slice(0, 3);
 
-    // Individual Awards Filter
-    // "12 (min games) ... if lower weeks, use current weeks count"
-    // The user requirement: "If min is 12, but only 3 weeks passed (9 games), then NO award?"
-    // "If low weeks, use processed weeks base. Ex: if they play all remaining and can reach 12, ok. If even with all remaining cannot reach 12, fail."
-    // This is complex "Potential Games" logic.
-    // Simplified: "If current total possible games so far >= 12, then require 12. If < 12, then require ??"
-    // User said: "If week is low... set standard based on processed weeks."
-    // "If 12 is set. Week 1 (3 games). Can anyone get award? Maybe no."
-    // Let's implement definitive "Current Games >= awardMinGames" for now.
-    // If the user wants "Potential", I need total rounds in tournament.
-    // `tournament.leagueRounds.length` is total scheduled rounds.
-    // Let's stick to strict threshold for verified awards.
-    const totalRounds = tournament.leagueRounds.length;
-    const minRequiredRounds = Math.ceil(awardMinGames / 3);
-    // maxAbsences: How many rounds can a player miss in the WHOLE tournament?
-    // If totalRounds < minRequiredRounds, we cap at 0 (must play all rounds)
-    const maxAbsences = Math.max(0, totalRounds - minRequiredRounds);
+    // Individual Awards Filter: "개인 시상 최소 참여 횟수" (awardMinGames, counted in games).
+    // Rounds are created for the whole season up front, so the old "can still reach the minimum
+    // by season end" rule let almost everyone qualify. A player now needs awardMinGames games,
+    // or every game held so far while fewer than that have been held.
+    const heldRounds = tournament.leagueRounds.filter((r: any) =>
+        (!roundLimit || r.roundNumber <= roundLimit) && r.matchups.length > 0
+    ).length;
+    const gamesHeldSoFar = heldRounds * 3;
 
     let individuals = Object.values(individualStats).filter(p => {
-        if (p.totalGames === 0) return false; // Must have played at least one game
         if (p.playerName === 'Unknown') return false; // Skip placeholder names
-
-        const playedRounds = p.totalGames / 3;
-        // currentAbsences: How many rounds has the player missed SO FAR?
-        const currentAbsences = Math.max(0, lastRoundNumber - playedRounds);
-
-        // Qualification: Current absences must not exceed the maximum allowed for the tournament.
-        return currentAbsences <= maxAbsences;
+        return isEligibleForIndividualAward(p.totalGames, awardMinGames, gamesHeldSoFar);
     });
 
     // --- Individual Awards Priority Logic ---
