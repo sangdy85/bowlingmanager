@@ -73,7 +73,7 @@ export default async function TeamListPage() {
                                 <h2 className={styles.teamName}>{team.name}</h2>
                                 <div className={styles.teamMeta}>
                                     <span>멤버 수: {team._count.members}명</span>
-                                    <TeamCodeSection code={team.code} />
+                                    <TeamCodeSection code={team.code} teamName={team.name} />
                                 </div>
                             </div>
                             <span className={styles.enter}>입장하기 →</span>

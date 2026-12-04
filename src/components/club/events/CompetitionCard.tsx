@@ -7,8 +7,10 @@ import {
     type EventCompetition, type IndividualCompetition, type TeamCompetition,
     EVENT_STATUS_LABELS, EVENT_VOTE_PICKS, INDIVIDUAL_STATUS_LABELS, remainingLabel, TEAM_STATUS_LABELS,
 } from "@/lib/club-web/competition-types";
+import ShareImagePanel from "@/components/share/ShareImagePanel";
+import type { BandShareTable } from "@/lib/band/share-table";
 
-type Props = { teamId: string; eventId: string; type: string; mode: string | null; parentStatus: string; manager: boolean; onChanged: () => void };
+type Props = { teamId: string; eventId: string; type: string; mode: string | null; parentStatus: string; manager: boolean; onChanged: () => void; shareTitle?: string };
 
 const LIVE_STATUSES = new Set(["VOTING_OPEN", "REVEALING", "DRAFT_IN_PROGRESS", "LUCKY_DRAW"]);
 
@@ -16,7 +18,7 @@ const LIVE_STATUSES = new Set(["VOTING_OPEN", "REVEALING", "DRAFT_IN_PROGRESS", 
  * Member-facing Bowler Hidden card. Members can follow the competition and take the
  * steps that are theirs (EVENT vote, captain pick). Organizer steps stay in the app.
  */
-export default function CompetitionCard({ teamId, eventId, type, mode, parentStatus, manager, onChanged }: Props) {
+export default function CompetitionCard({ teamId, eventId, type, mode, parentStatus, manager, onChanged, shareTitle }: Props) {
     const path = type === "EVENT" ? "competition/event" : type === "TEAM" ? "competition/team" : "competition";
     const url = `/teams/${teamId}/events/${eventId}/${path}`;
     const [state, setState] = useState<unknown>(null);
@@ -82,6 +84,20 @@ export default function CompetitionCard({ teamId, eventId, type, mode, parentSta
             ) : (
                 <IndividualSection state={state as IndividualCompetition} />
             )}
+            {state != null && (() => {
+                const table = resultShareTable(type, state, `${shareTitle ?? "볼링 모임"} · ${title} 결과`);
+                return table ? (
+                    <div style={{ marginTop: "0.75rem" }}>
+                        <ShareImagePanel
+                            buttonLabel="경기 결과 이미지로 공유"
+                            pagePath={`/team/${teamId}/events/${eventId}`}
+                            shareTitle={`${shareTitle ?? "볼링 모임"} ${title} 결과`}
+                            shareDescription={`${table.rows.length}${table.rowUnit ?? "명"} 결과 · 볼링매니저에서 순위와 점수를 확인하세요.`}
+                            table={() => table}
+                        />
+                    </div>
+                ) : null;
+            })()}
             {manager && (
                 <p className={`${styles.muted} ${styles.small}`} style={{ margin: "0.75rem 0 0" }}>
                     {type === "EVENT" ? "투표 시작, 결과 공개와 발표" : type === "TEAM" ? "팀장 지정, 드래프트 시작, 레인 배정, 결과 발표" : "조 편성, 결과 발표"} 같은 운영 작업은 앱에서 진행해주세요.
@@ -89,6 +105,43 @@ export default function CompetitionCard({ teamId, eventId, type, mode, parentSta
             )}
         </section>
     );
+}
+
+/** Shareable result table once results are final (or complete for team play); null before that. */
+function resultShareTable(type: string, state: unknown, title: string): BandShareTable | null {
+    if (type === "EVENT") {
+        const event = state as EventCompetition;
+        const ranking = event.ranking ?? [];
+        if (event.status !== "PUBLISHED" || ranking.length === 0) return null;
+        return {
+            kind: "MATCH_RESULT", title,
+            columns: [{ label: "순위", width: 70, bold: true }, { label: "이름", width: 180, bold: true }, { label: "실점수", width: 90 }, { label: "득표", width: 70 }, { label: "보너스", width: 80 }, { label: "최종", width: 90, bold: true }],
+            rows: ranking.map((row) => ({ cells: [String(row.rank), row.name, String(row.actualScore), String(row.voteCount), String(row.voteBonus), String(row.finalScore)], highlight: row.rank === 1 })),
+            twoColumns: false,
+        };
+    }
+    if (type === "TEAM") {
+        const team = state as TeamCompetition;
+        if (!(team.results.complete || team.status === "PUBLISHED") || team.results.teams.length === 0) return null;
+        const members = new Map(team.teams.map((item) => [item.id, item.members.map((member) => member.name).join(", ")]));
+        const rows = [...team.results.teams]
+            .map((item) => ({ ...item, rank: item.finalRank ?? item.finalRankPreview ?? null }))
+            .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
+        return {
+            kind: "MATCH_RESULT", title, rowUnit: "팀",
+            columns: [{ label: "순위", width: 70, bold: true }, { label: "팀", width: 140, bold: true }, { label: "팀원", width: 340 }, { label: "승점", width: 80, bold: true }, { label: "핀", width: 90 }],
+            rows: rows.map((row) => ({ cells: [row.rank == null ? "-" : String(row.rank), row.name, members.get(row.competitionTeamId) ?? "", String(row.totalPoints), String(row.appliedPins)], highlight: row.rank === 1 })),
+            twoColumns: false,
+        };
+    }
+    const individual = state as IndividualCompetition;
+    if (individual.status !== "PUBLISHED" || individual.overall.length === 0) return null;
+    return {
+        kind: "MATCH_RESULT", title,
+        columns: [{ label: "순위", width: 70, bold: true }, { label: "이름", width: 160, bold: true }, { label: "게임별", width: 260 }, { label: "합계", width: 90, bold: true }, { label: "평균", width: 80 }],
+        rows: individual.overall.map((row) => ({ cells: [String(row.rank), row.name, row.scores.join(" / ") || "-", String(row.total), row.average == null ? "-" : String(row.average)], highlight: row.rank === 1 })),
+        twoColumns: false,
+    };
 }
 
 /* ---------- EVENT (vote) ---------- */

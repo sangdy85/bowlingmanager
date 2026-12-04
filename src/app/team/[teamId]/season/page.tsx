@@ -17,7 +17,7 @@ export default async function TeamSeasonPage({ params }: { params: Promise<{ tea
                     <h1 className={styles.title}>시즌 순위</h1>
                 </header>
                 <ClubNav teamId={teamId} current="season" />
-                <SeasonRankingView teamId={teamId} />
+                <SeasonRankingView teamId={teamId} teamName={access.teamName} />
             </div>
         </DashboardShell>
     );

@@ -4,6 +4,8 @@ import { useMemo, forwardRef, useImperativeHandle, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { toPng } from 'html-to-image';
+import { stampShareImage } from '@/lib/share/stamp';
+import { resultShareUrl } from '@/lib/result-share';
 
 interface Score {
     registrationId: string;
@@ -36,6 +38,7 @@ interface Round {
 
 interface GrandFinaleCumulativeManagerProps {
     tournament: {
+        id?: string;
         registrations: any[];
         leagueRounds: Round[];
         settings?: string;
@@ -249,8 +252,11 @@ const GrandFinaleCumulativeManager = forwardRef<GrandFinaleCumulativeRef, GrandF
         const handleDownloadImage = async () => {
             if (mainRef.current === null) return;
             try {
-                const dataUrl = await toPng(mainRef.current, { backgroundColor: '#ffffff', quality: 1 });
-                saveAs(dataUrl, `leaderboard_${new Date().toISOString().split('T')[0]}.png`);
+                const name = `leaderboard_${new Date().toISOString().split('T')[0]}.png`;
+                const raw = await toPng(mainRef.current, { backgroundColor: '#ffffff', quality: 1 });
+                const finaleUrl = tournament.id ? resultShareUrl({ kind: 'finale', centerId, tournamentId: tournament.id }) : '';
+                const stamped = await stampShareImage({ name, dataUrl: raw }, finaleUrl || null);
+                saveAs(stamped.dataUrl, name);
             } catch (err) {
                 console.error('oops, something went wrong!', err);
             }
