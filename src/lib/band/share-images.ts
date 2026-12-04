@@ -57,7 +57,7 @@ export async function createShareTableImages(table: BandShareTable): Promise<Ban
     const width = Math.max(1240, baseWidth * count);
     const cellScale = width / count / baseWidth;
     const widths = table.columns.map(col => col.width * cellScale);
-    const labels = { PARTICIPANTS: 'PARTICIPANTS', LANE_ASSIGNMENT: 'LANE ASSIGNMENT', FINAL_RESULT: 'FINAL RESULT' };
+    const labels: Record<BandShareTable['kind'], string> = { PARTICIPANTS: 'PARTICIPANTS', LANE_ASSIGNMENT: 'LANE ASSIGNMENT', FINAL_RESULT: 'FINAL RESULT', MATCH_RESULT: 'MATCH RESULT', SEASON_RANKING: 'SEASON RANKING' };
     return pages.map((rows, pageIndex) => {
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d');

@@ -7,6 +7,8 @@ import { buildBandShareLinks, openBandSharePopup, BAND_SHARE_URL_BUDGET } from '
 import { bandShareImageFiles, canShareBandImages, createAnnouncementImages, saveBandShareImage } from '@/lib/band/share-images';
 import type { BandShareImage } from '@/lib/band/share-images';
 import { combineBandShareText } from '@/lib/band/share-caption';
+import { stampShareImages } from '@/lib/share/stamp';
+import { toSiteUrl } from '@/lib/site-url';
 import styles from './BandPublishStatus.module.css';
 
 export default function BandOfficialShareControl({ centerId, tournamentId, roundId, type, week, buttonLabel = 'BAND 공유하기', onBusyChange, onPrepareImages }: BandShareInput & {
@@ -132,7 +134,11 @@ export default function BandOfficialShareControl({ centerId, tournamentId, round
             }
             // Keep full participant/lane/result data in the image, even though
             // the default external caption is deliberately short.
-            const prepared = onPrepareImages ? await onPrepareImages() : await createAnnouncementImages(latest.preview.content, latest.preview.table);
+            // Callers that prepare their own images stamp them; announcement/table images get the
+            // site address and a QR to the tournament page here.
+            const prepared = onPrepareImages ? await onPrepareImages() : await stampShareImages(
+                await createAnnouncementImages(latest.preview.content, latest.preview.table),
+                toSiteUrl(`/centers/${encodeURIComponent(centerId)}/tournaments/${encodeURIComponent(tournamentId)}`));
             if (request !== sequence.current) return;
             if (!prepared.length) throw new Error('No images');
             const preparedFiles = bandShareImageFiles(prepared);

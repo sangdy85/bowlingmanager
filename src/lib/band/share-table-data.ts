@@ -6,7 +6,10 @@ import type { BandShareTable } from './share-table';
 
 // Called only after the sharing action verifies the center, tournament, round
 // and completion state. Return display fields only, never raw account records.
-export async function getBandShareTableData(tournamentId: string, roundId: string, kind: BandShareTable['kind'], centerId: string): Promise<BandShareTable> {
+/** Server-built center tables; club-only kinds (MATCH_RESULT, SEASON_RANKING) are drawn on the client. */
+export type BandCenterTableKind = Extract<BandShareTable['kind'], 'PARTICIPANTS' | 'LANE_ASSIGNMENT' | 'FINAL_RESULT'>;
+
+export async function getBandShareTableData(tournamentId: string, roundId: string, kind: BandCenterTableKind, centerId: string): Promise<BandShareTable> {
     const tournament = await prisma.tournament.findUnique({
         where: { id: tournamentId, centerId },
         select: { centerId: true, name: true, type: true, settings: true, maxParticipants: true, leagueRounds: {

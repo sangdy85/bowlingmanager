@@ -8,10 +8,12 @@ import {
     type CompetitionType, type RankingRow, type RankingSnapshot, type SeasonRanking,
     COMPETITION_TYPE_LABELS, entryLabel, signed,
 } from "@/lib/club-web/season-types";
+import ShareImagePanel from "@/components/share/ShareImagePanel";
+import type { BandShareTable } from "@/lib/band/share-table";
 
 type TypeFilter = "ALL" | CompetitionType;
 
-export default function SeasonRankingView({ teamId }: { teamId: string }) {
+export default function SeasonRankingView({ teamId, teamName }: { teamId: string; teamName?: string }) {
     const [seasonId, setSeasonId] = useState<string | null>(null);
     const [type, setType] = useState<TypeFilter>("ALL");
     const [data, setData] = useState<SeasonRanking | null>(null);
@@ -101,6 +103,13 @@ export default function SeasonRankingView({ teamId }: { teamId: string }) {
                 <div className={`${styles.card} ${styles.empty}`}>발표된 시즌 포인트가 없습니다.</div>
             ) : (
                 <>
+                    <ShareImagePanel
+                        buttonLabel="시즌 랭킹 이미지로 공유"
+                        pagePath={`/team/${teamId}/season`}
+                        shareTitle={`${teamName ? `${teamName} ` : ""}${season.name} 시즌 랭킹`}
+                        shareDescription={`${data.rankings.length}명 · 1위 ${data.rankings[0]?.name ?? "-"} (${data.rankings[0]?.points ?? 0}P)`}
+                        table={() => seasonShareTable(data, teamName, type)}
+                    />
                     <p className={`${styles.muted} ${styles.small}`} style={{ margin: 0 }}>{season.name} · {data.rankings.length}명 · 이름을 누르면 상세 기록을 볼 수 있어요. 표는 옆으로 밀어 보세요.</p>
                     <div className={styles.tableWrap}>
                         <table className={styles.rankTable}>
@@ -151,6 +160,26 @@ export default function SeasonRankingView({ teamId }: { teamId: string }) {
             {member && season && <MemberDetail teamId={teamId} seasonId={season.id} type={type} row={member} onClose={() => setMember(null)} />}
         </div>
     );
+}
+
+function seasonShareTable(data: SeasonRanking, teamName: string | undefined, type: TypeFilter): BandShareTable {
+    const hidden = data.bowlerHiddenEnabled;
+    const filter = type === "ALL" ? "" : ` (${COMPETITION_TYPE_LABELS[type] ?? type})`;
+    const title = `${teamName ? `${teamName} · ` : ""}${data.season?.name ?? "시즌"} 랭킹${filter}`;
+    const rows = data.rankings.map((row) => ({
+        cells: hidden
+            ? [`${row.rank}위`, row.name, `${row.points}P`, signed(row.individualPoints), signed(row.teamPoints), signed(row.eventPoints), String(row.competitionsPlayed)]
+            : [`${row.rank}위`, row.name, `${row.points}P`, String(row.games), row.average ? String(row.average) : "-"],
+        highlight: row.rank === 1,
+    }));
+    return {
+        kind: "SEASON_RANKING", title,
+        columns: hidden
+            ? [{ label: "순위", width: 70, bold: true }, { label: "이름", width: 150, bold: true }, { label: "총P", width: 90, bold: true }, { label: "개인전", width: 80 }, { label: "팀전", width: 80 }, { label: "이벤트", width: 80 }, { label: "출전", width: 70 }]
+            : [{ label: "순위", width: 70, bold: true }, { label: "이름", width: 160, bold: true }, { label: "총P", width: 100, bold: true }, { label: "게임", width: 80 }, { label: "평균", width: 90 }],
+        rows,
+        twoColumns: false,
+    };
 }
 
 function SnapshotCard({ title, snapshot }: { title: string; snapshot: RankingSnapshot }) {

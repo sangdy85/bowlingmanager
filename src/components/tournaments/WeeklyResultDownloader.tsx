@@ -7,6 +7,8 @@ import type { BandShareImage } from '@/lib/band/share-images';
 import { getWeeklyLeagueReport } from '@/app/actions/league-leaderboard';
 import { getLeagueMatchTeamReport, getLeaguePlayerGames, getLeaguePlayerReportValues, leagueReportNotice } from '@/lib/league-report';
 import LeagueWeeklyBandButton from './LeagueWeeklyBandButton';
+import { stampShareImages } from '@/lib/share/stamp';
+import { resultShareUrl } from '@/lib/result-share';
 
 interface WeeklyResultDownloaderProps {
     centerId: string;
@@ -82,7 +84,8 @@ export default function WeeklyResultDownloader({
                 const dataUrl = await toPng(task.ref.current, { quality: 1, backgroundColor: '#ffffff', pixelRatio: 2 });
                 images.push({ name: tournamentName + '_' + selectedRound + '주차_' + task.name + '.png', dataUrl });
             }
-            return images;
+            // Site address + QR to the public league standings on every report image.
+            return await stampShareImages(images, resultShareUrl({ kind: 'team', centerId, tournamentId }));
         } finally { captureBusy.current = false; setIsGenerating(null); }
     };
     const downloadReports = async (types: ReportType[]) => {

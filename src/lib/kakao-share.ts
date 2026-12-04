@@ -24,6 +24,7 @@ type KakaoSdk = {
             content: { title: string; description: string; imageUrl: string; link: KakaoLink };
             buttons?: { title: string; link: KakaoLink }[];
         }): void;
+        uploadImage(settings: { file: File[] | FileList }): Promise<{ infos: { original: { url: string } } }>;
     };
 };
 
@@ -94,4 +95,23 @@ export async function shareToKakaoTalk(content: KakaoShareContent): Promise<void
         },
         buttons: [{ title: content.buttonTitle ?? "자세히 보기", link }],
     });
+}
+
+/**
+ * Uploads a locally generated image to Kakao's image server (kept there for a limited
+ * time) and shares it as the feed image, so the KakaoTalk message shows the picture.
+ */
+export async function shareImageToKakaoTalk(file: File, content: KakaoShareContent): Promise<void> {
+    const key = kakaoJsKey();
+    if (!key) throw new Error("Kakao JS key is not configured");
+    const sdk = await loadKakaoSdk(key);
+    let imageUrl: string | undefined;
+    try {
+        const uploaded = await sdk.Share.uploadImage({ file: [file] });
+        imageUrl = uploaded?.infos?.original?.url;
+    } catch (error) {
+        // Fall back to the default card image; the link still leads to the page.
+        console.warn("Kakao image upload failed", error);
+    }
+    await shareToKakaoTalk({ ...content, imageUrl: imageUrl ?? content.imageUrl });
 }

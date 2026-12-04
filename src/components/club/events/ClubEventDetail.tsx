@@ -11,6 +11,8 @@ import {
 } from "@/lib/club-web/event-types";
 import LaneSlotDialog from "./LaneSlotDialog";
 import CompetitionCard from "./CompetitionCard";
+import ShareImagePanel from "@/components/share/ShareImagePanel";
+import type { BandShareTable } from "@/lib/band/share-table";
 
 type Filter = "ATTENDING" | "NOT_ATTENDING" | "UNANSWERED" | "GUESTS";
 
@@ -118,11 +120,12 @@ export default function ClubEventDetail({ teamId, eventId }: { teamId: string; e
             )}
 
             {event.laneDrawEnabled && (
-                <LaneDrawCard event={event} manager={manager} busy={busy} base={base} run={run} />
+                <LaneDrawCard event={event} manager={manager} busy={busy} base={base} run={run} teamId={teamId} />
             )}
 
             {event.competition?.enabled && event.competition.type && (
                 <CompetitionCard teamId={teamId} eventId={eventId} type={event.competition.type}
+                    shareTitle={`${event.title} · ${formatEventDate(event.date)}`}
                     mode={event.competition.mode} parentStatus={event.competition.status} manager={manager} onChanged={reload} />
             )}
 
@@ -217,8 +220,8 @@ function FeeBadge({ fee }: { fee: GameFee }) {
     return <span className={`${styles.badge} ${tone}`}>{GAME_FEE_LABELS[fee.status]}</span>;
 }
 
-function LaneDrawCard({ event, manager, busy, base, run }: {
-    event: ClubEvent; manager: boolean; busy: string | null; base: string;
+function LaneDrawCard({ event, manager, busy, base, run, teamId }: {
+    event: ClubEvent; manager: boolean; busy: string | null; base: string; teamId: string;
     run: (key: string, action: () => Promise<unknown>) => Promise<void>;
 }) {
     const [slotDialog, setSlotDialog] = useState(false);
@@ -324,6 +327,15 @@ function LaneDrawCard({ event, manager, busy, base, run }: {
                 )}
 
                 {event.assignments.length > 0 && <LaneResults assignments={event.assignments} myId={event.myAssignment?.id ?? null} />}
+                {event.assignments.length > 0 && (
+                    <ShareImagePanel
+                        buttonLabel="레인 추첨표 이미지로 공유"
+                        pagePath={`/team/${teamId}/events/${event.id}`}
+                        shareTitle={`${event.title} 레인 추첨표`}
+                        shareDescription={`${formatEventDate(event.date, event.time)} · ${event.location} · 참가 ${event.assignments.length}명`}
+                        table={() => laneShareTable(event)}
+                    />
+                )}
             </div>
             {slotDialog && (
                 <LaneSlotDialog
@@ -338,6 +350,19 @@ function LaneDrawCard({ event, manager, busy, base, run }: {
             )}
         </section>
     );
+}
+
+function laneShareTable(event: ClubEvent): BandShareTable {
+    const rows = [...event.assignments]
+        .sort((a, b) => a.laneNumber - b.laneNumber || a.position - b.position)
+        .map((item) => ({ cells: [`${item.laneNumber}번`, String(item.position), item.guestId ? `${item.name} (게스트)` : item.name] }));
+    return {
+        kind: "LANE_ASSIGNMENT",
+        title: `${event.title} 레인 추첨표 · ${formatEventDate(event.date, event.time)}`,
+        columns: [{ label: "레인", width: 90, bold: true }, { label: "순서", width: 70 }, { label: "이름", width: 260, bold: true }],
+        rows,
+        twoColumns: rows.length > 27,
+    };
 }
 
 function LaneResults({ assignments, myId }: { assignments: LaneAssignment[]; myId: string | null }) {
