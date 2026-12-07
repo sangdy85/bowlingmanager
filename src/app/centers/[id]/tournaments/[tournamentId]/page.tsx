@@ -14,6 +14,7 @@ import TournamentStatusDropdown from "@/components/tournaments/TournamentStatusD
 import LeagueScheduleView from "@/components/tournaments/LeagueScheduleView";
 import WeeklyResultDownloader from "@/components/tournaments/WeeklyResultDownloader";
 import ChampManager from "@/components/tournaments/ChampManager";
+import ChampTournamentEditor from "@/components/tournaments/ChampTournamentEditor";
 import RoundParticipantManager from "@/components/tournaments/RoundParticipantManager";
 import GrandFinaleQualifiersButton from "@/components/tournaments/GrandFinaleQualifiersButton";
 import EventManager from "@/components/tournaments/EventManager";
@@ -340,6 +341,16 @@ export default async function TournamentDetailPage({ params, searchParams }: { p
                                     <h2 className={styles.sectionTitle}>📝 대회 요강 및 개요</h2>
                                     <p className={styles.sectionHint}>대회 안내와 세부 설정을 한곳에서 확인합니다.</p>
                                 </div>
+                                {safeTournament.type === 'CHAMP' && (
+                                    <ChampTournamentEditor
+                                        tournament={safeTournament}
+                                        rounds={safeTournament.leagueRounds.map((r: any) => ({
+                                            roundNumber: r.roundNumber,
+                                            locked: (r.participants?.length ?? 0) > 0 || (r.individualScores?.length ?? 0) > 0 || (r.matchups?.length ?? 0) > 0 || Boolean(r.luckyDrawResult),
+                                        }))}
+                                        hasScores={safeTournament.leagueRounds.some((r: any) => (r.individualScores?.length ?? 0) > 0)}
+                                    />
+                                )}
                             </div>
                             <div className={styles.sectionBody}>
                                 <TournamentDescriptionEditor
