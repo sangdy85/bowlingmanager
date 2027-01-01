@@ -1,3 +1,5 @@
+// Fixtures use 2026 season dates: pin the clock so "current season" checks do not depend on the real date.
+require('node:test').mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-15T03:00:00.000Z') });
 // Synthetic fixtures only. No database, network, or production access.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
