@@ -16,7 +16,7 @@ export default async function TeamFinancePage({ params }: { params: Promise<{ te
                     <p className={styles.eyebrow}>{access.teamName}</p>
                     <h1 className={styles.title}>회비 · 정산</h1>
                 </header>
-                <ClubNav teamId={teamId} current="finance" />
+                <ClubNav teamId={teamId} current="finance" manager={access.role !== "MEMBER"} />
                 <FinanceOverview teamId={teamId} />
             </div>
         </DashboardShell>

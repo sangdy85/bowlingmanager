@@ -328,7 +328,7 @@ function LaneDrawCard({ event, manager, busy, base, run, teamId }: {
                     </div>
                 )}
                 {manager && teamCompetition && event.laneDrawStatus !== "COMPLETED" && (
-                    <p className={`${styles.muted} ${styles.small}`} style={{ margin: 0 }}>팀전은 팀 확정 후 팀별로 레인을 배정합니다. 지금은 앱에서 진행해주세요.</p>
+                    <p className={`${styles.muted} ${styles.small}`} style={{ margin: 0 }}>팀전은 팀 확정 후 아래 대회 카드의 운영진 도구에서 팀별로 레인을 배정합니다.</p>
                 )}
 
                 {event.assignments.length > 0 && <LaneResults assignments={event.assignments} myId={event.myAssignment?.id ?? null} />}
