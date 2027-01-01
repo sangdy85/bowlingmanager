@@ -77,7 +77,7 @@ export function SeasonFinalsList({ teamId }: { teamId: string }) {
                             <button type="button" aria-pressed={mode === "MINI"} onClick={() => setMode("MINI")}>MINI (시즌 순위 미반영)</button>
                         </div>
                     </div>
-                    <p className={`${styles.muted} ${styles.small}`} style={{ margin: 0 }}>대진 구조와 점수 입력은 지금은 앱에서 진행해주세요.</p>
+                    <p className={`${styles.muted} ${styles.small}`} style={{ margin: 0 }}>만든 뒤 대진 구조 설정과 점수 입력 기능은 앱과 웹 모두 준비 중이에요.</p>
                     <div className={styles.row}>
                         <button type="button" className={styles.button} onClick={() => setCreating(false)}>취소</button>
                         <button type="submit" className={`${styles.button} ${styles.buttonPrimary}`} style={{ flex: 1 }} disabled={busy || !seasonId}>{busy ? "만드는 중…" : "만들기"}</button>

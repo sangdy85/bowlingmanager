@@ -23,7 +23,7 @@ export default async function TeamEventsPage({ params }: { params: Promise<{ tea
                         <Link href={`/team/${teamId}/events/new`} className={`${styles.button} ${styles.buttonPrimary}`}>+ 일정 추가</Link>
                     )}
                 </header>
-                <ClubNav teamId={teamId} current="events" />
+                <ClubNav teamId={teamId} current="events" manager={access.role !== "MEMBER"} />
                 <ClubEventList teamId={teamId} />
             </div>
         </DashboardShell>

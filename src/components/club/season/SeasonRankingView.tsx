@@ -9,12 +9,15 @@ import {
     COMPETITION_TYPE_LABELS, entryLabel, signed,
 } from "@/lib/club-web/season-types";
 import ShareImagePanel from "@/components/share/ShareImagePanel";
+import SeasonRankingAdmin from "./SeasonRankingAdmin";
 import type { BandShareTable } from "@/lib/band/share-table";
 
 type TypeFilter = "ALL" | CompetitionType;
 
-export default function SeasonRankingView({ teamId, teamName }: { teamId: string; teamName?: string }) {
-    const [seasonId, setSeasonId] = useState<string | null>(null);
+export default function SeasonRankingView({ teamId, teamName, manager = false, initialSeasonId }: {
+    teamId: string; teamName?: string; manager?: boolean; initialSeasonId?: string;
+}) {
+    const [seasonId, setSeasonId] = useState<string | null>(initialSeasonId ?? null);
     const [type, setType] = useState<TypeFilter>("ALL");
     const [data, setData] = useState<SeasonRanking | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -75,8 +78,9 @@ export default function SeasonRankingView({ teamId, teamName }: { teamId: string
                         {me && ` · 내 순위 ${me.rank}위 (${me.points}P)`}
                     </p>
                 )}
-                <div className={styles.row} style={{ marginTop: "0.6rem" }}>
+                <div className={styles.row} style={{ marginTop: "0.6rem", flexWrap: "wrap" }}>
                     <Link href={`/team/${teamId}/season/finals`} className={styles.button}>🏆 시즌 최종전</Link>
+                    {manager && <Link href={`/team/${teamId}/settings${season ? `?seasonId=${season.id}` : ""}`} className={styles.button}>⚙️ 시즌 설정</Link>}
                 </div>
             </section>
 
@@ -156,6 +160,8 @@ export default function SeasonRankingView({ teamId, teamName }: { teamId: string
             ) : season?.lifecycleStatus === "ENDED" ? (
                 <div className={styles.notice}>최종 순위가 아직 확정되지 않았습니다.</div>
             ) : null}
+
+            {manager && season && <SeasonRankingAdmin teamId={teamId} data={data} onChanged={() => void load()} />}
 
             {member && season && <MemberDetail teamId={teamId} seasonId={season.id} type={type} row={member} onClose={() => setMember(null)} />}
         </div>

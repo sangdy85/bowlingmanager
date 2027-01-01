@@ -11,6 +11,7 @@ import {
 } from "@/lib/club-web/event-types";
 import LaneSlotDialog from "./LaneSlotDialog";
 import CompetitionCard from "./CompetitionCard";
+import EventAdminTools from "./EventAdminTools";
 import ShareImagePanel from "@/components/share/ShareImagePanel";
 import type { BandShareTable } from "@/lib/band/share-table";
 
@@ -68,6 +69,7 @@ export default function ClubEventDetail({ teamId, eventId }: { teamId: string; e
     if (!event) return <div className={styles.empty}>불러오는 중…</div>;
 
     const manager = canManage(event.myRole);
+    const adminRefreshKey = `${event.competition?.status ?? ""}|${event.laneDrawStatus}|${event.counts.attending}|${event.counts.guests}|${event.assignments.length}`;
     const competitionLocksAttendance = Boolean(event.competition && (event.competition.type === "TEAM" || event.competition.type === "EVENT")
         && event.competition.status !== "ATTENDANCE_OPEN");
     const attendanceLocked = event.laneDrawStatus !== "NOT_STARTED" || competitionLocksAttendance;
@@ -126,12 +128,15 @@ export default function ClubEventDetail({ teamId, eventId }: { teamId: string; e
             {event.competition?.enabled && event.competition.type && (
                 <CompetitionCard teamId={teamId} eventId={eventId} type={event.competition.type}
                     shareTitle={`${event.title} · ${formatEventDate(event.date)}`}
-                    mode={event.competition.mode} parentStatus={event.competition.status} manager={manager} onChanged={reload} />
+                    mode={event.competition.mode} parentStatus={event.competition.status} manager={manager} onChanged={reload}
+                    attendance={event.attendance} />
             )}
 
             {event.attendanceEnabled && event.attendance && (
                 <AttendanceListCard event={event} manager={manager} locked={attendanceLocked} busy={busy} base={base} run={run} />
             )}
+
+            {manager && <EventAdminTools teamId={teamId} eventId={eventId} onChanged={reload} refreshKey={adminRefreshKey} />}
         </div>
     );
 }
@@ -323,7 +328,7 @@ function LaneDrawCard({ event, manager, busy, base, run, teamId }: {
                     </div>
                 )}
                 {manager && teamCompetition && event.laneDrawStatus !== "COMPLETED" && (
-                    <p className={`${styles.muted} ${styles.small}`} style={{ margin: 0 }}>팀전은 팀 확정 후 팀별로 레인을 배정합니다. 지금은 앱에서 진행해주세요.</p>
+                    <p className={`${styles.muted} ${styles.small}`} style={{ margin: 0 }}>팀전은 팀 확정 후 아래 대회 카드의 운영진 도구에서 팀별로 레인을 배정합니다.</p>
                 )}
 
                 {event.assignments.length > 0 && <LaneResults assignments={event.assignments} myId={event.myAssignment?.id ?? null} />}

@@ -182,8 +182,15 @@ export default async function TeamDetailPage({ searchParams, params }: TeamPageP
             </header>
 
             <div style={{ marginBottom: '1rem' }}>
-                <ClubNav teamId={teamId} current="home" />
+                <ClubNav teamId={teamId} current="home" manager={isManager || team.ownerId === session.user.id} />
             </div>
+
+            {(teamRaw.notice || teamRaw.description) && !isManageMode && (
+                <div className="card" style={{ marginBottom: '1rem', padding: '1rem 1.1rem', whiteSpace: 'pre-wrap' }}>
+                    {teamRaw.notice && <p style={{ margin: 0, fontWeight: 700 }}>📢 공지 · {teamRaw.notice}</p>}
+                    {teamRaw.description && <p style={{ margin: teamRaw.notice ? '0.5rem 0 0' : 0, color: 'var(--muted-foreground)' }}>{teamRaw.description}</p>}
+                </div>
+            )}
 
             {isManageMode ? (
                 <div className={styles.manageContent}>

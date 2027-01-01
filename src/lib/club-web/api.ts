@@ -16,8 +16,8 @@ export async function clubApi<T>(path: string, init?: { method?: string; body?: 
         method: init?.method ?? "GET",
         credentials: "same-origin",
         cache: "no-store",
-        headers: init?.body === undefined ? undefined : { "Content-Type": "application/json" },
-        body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+        headers: init?.body === undefined || init.body instanceof FormData ? undefined : { "Content-Type": "application/json" },
+        body: init?.body === undefined ? undefined : init.body instanceof FormData ? init.body : JSON.stringify(init.body),
     });
     let payload: { success?: boolean; data?: T; error?: { code?: string; message?: string } } | null = null;
     try { payload = await response.json(); } catch { payload = null; }
