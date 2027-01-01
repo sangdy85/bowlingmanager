@@ -8,17 +8,21 @@ import {
     EVENT_STATUS_LABELS, EVENT_VOTE_PICKS, INDIVIDUAL_STATUS_LABELS, remainingLabel, TEAM_STATUS_LABELS,
 } from "@/lib/club-web/competition-types";
 import ShareImagePanel from "@/components/share/ShareImagePanel";
+import CompetitionManage, { errorCode } from "./CompetitionManage";
 import type { BandShareTable } from "@/lib/band/share-table";
 
-type Props = { teamId: string; eventId: string; type: string; mode: string | null; parentStatus: string; manager: boolean; onChanged: () => void; shareTitle?: string };
+type Props = {
+    teamId: string; eventId: string; type: string; mode: string | null; parentStatus: string; manager: boolean; onChanged: () => void; shareTitle?: string;
+    attendance?: { memberId: string; name: string; status: string }[] | null;
+};
 
 const LIVE_STATUSES = new Set(["VOTING_OPEN", "REVEALING", "DRAFT_IN_PROGRESS", "LUCKY_DRAW"]);
 
 /**
- * Member-facing Bowler Hidden card. Members can follow the competition and take the
- * steps that are theirs (EVENT vote, captain pick). Organizer steps stay in the app.
+ * Bowler Hidden card. Members follow the competition and take their own steps (EVENT
+ * vote, captain pick); owners and managers also get the organizer tools below it.
  */
-export default function CompetitionCard({ teamId, eventId, type, mode, parentStatus, manager, onChanged, shareTitle }: Props) {
+export default function CompetitionCard({ teamId, eventId, type, mode, parentStatus, manager, onChanged, shareTitle, attendance = null }: Props) {
     const path = type === "EVENT" ? "competition/event" : type === "TEAM" ? "competition/team" : "competition";
     const url = `/teams/${teamId}/events/${eventId}/${path}`;
     const [state, setState] = useState<unknown>(null);
@@ -63,6 +67,22 @@ export default function CompetitionCard({ teamId, eventId, type, mode, parentSta
         }
     }, [url, load, onChanged]);
 
+    const run = useCallback(async (call: () => Promise<unknown>) => {
+        setBusy(true);
+        setError(null);
+        try {
+            await call();
+            return { ok: true };
+        } catch (err) {
+            setError(errorMessage(err));
+            return { ok: false, code: errorCode(err) };
+        } finally {
+            await load();
+            onChanged();
+            setBusy(false);
+        }
+    }, [load, onChanged]);
+
     const labels = type === "EVENT" ? EVENT_STATUS_LABELS : type === "TEAM" ? TEAM_STATUS_LABELS : INDIVIDUAL_STATUS_LABELS;
     const title = type === "EVENT" ? "이벤트전" : type === "TEAM" ? "팀전" : "개인전";
 
@@ -98,10 +118,8 @@ export default function CompetitionCard({ teamId, eventId, type, mode, parentSta
                     </div>
                 ) : null;
             })()}
-            {manager && (
-                <p className={`${styles.muted} ${styles.small}`} style={{ margin: "0.75rem 0 0" }}>
-                    {type === "EVENT" ? "투표 시작, 결과 공개와 발표" : type === "TEAM" ? "팀장 지정, 드래프트 시작, 레인 배정, 결과 발표" : "조 편성, 결과 발표"} 같은 운영 작업은 앱에서 진행해주세요.
-                </p>
+            {manager && state != null && (
+                <CompetitionManage type={type} state={state} attendance={attendance} teamId={teamId} eventId={eventId} busy={busy} run={run} />
             )}
         </section>
     );
@@ -116,7 +134,7 @@ function resultShareTable(type: string, state: unknown, title: string): BandShar
         return {
             kind: "MATCH_RESULT", title,
             columns: [{ label: "순위", width: 70, bold: true }, { label: "이름", width: 180, bold: true }, { label: "실점수", width: 90 }, { label: "득표", width: 70 }, { label: "보너스", width: 80 }, { label: "최종", width: 90, bold: true }],
-            rows: ranking.map((row) => ({ cells: [String(row.rank), row.name, String(row.actualScore), String(row.voteCount), String(row.voteBonus), String(row.finalScore)], highlight: row.rank === 1 })),
+            rows: ranking.map((row) => ({ cells: [String(row.rank), row.name, String(row.actualScore), String(row.voteCount), fmt(row.voteBonus), fmt(row.finalScore)], highlight: row.rank === 1 })),
             twoColumns: false,
         };
     }
@@ -249,7 +267,7 @@ function EventResults({ state }: { state: EventCompetition }) {
                 <div className={styles.myLane}>
                     <span>내 순위</span>
                     <strong>{mine.rank}위</strong>
-                    <span>실점수 {mine.actualScore} + 투표 보너스 {mine.voteBonus} = {mine.finalScore}점{mine.seasonPoint ? ` · 시즌 ${mine.seasonPoint}P` : ""}</span>
+                    <span>실점수 {mine.actualScore} + 투표 보너스 {fmt(mine.voteBonus)} = {fmt(mine.finalScore)}점{mine.seasonPoint ? ` · 시즌 ${mine.seasonPoint}P` : ""}</span>
                 </div>
             )}
             <div className={styles.tableWrap}>
@@ -262,8 +280,8 @@ function EventResults({ state }: { state: EventCompetition }) {
                             <tr key={row.participantId} data-me={row.participantId === state.myParticipantId ? "true" : undefined}>
                                 <td className={`${styles.stickyRank} ${row.rank <= 3 ? styles.podium : ""}`}>{row.rank}</td>
                                 <td className={styles.stickyName}>{row.name}</td>
-                                <td>{row.actualScore}</td><td>{row.voteCount}</td><td>{row.voteBonus}</td>
-                                <td><strong>{row.finalScore}</strong></td><td>{row.seasonPoint || "-"}</td>
+                                <td>{row.actualScore}</td><td>{row.voteCount}</td><td>{fmt(row.voteBonus)}</td>
+                                <td><strong>{fmt(row.finalScore)}</strong></td><td>{row.seasonPoint || "-"}</td>
                             </tr>
                         ))}
                     </tbody>
@@ -462,4 +480,8 @@ function formatTime(value: string) {
     return new Intl.DateTimeFormat("ko-KR", {
         timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit",
     }).format(new Date(value));
+}
+
+function fmt(value: number) {
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }

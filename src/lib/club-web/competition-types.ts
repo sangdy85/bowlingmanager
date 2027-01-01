@@ -1,5 +1,5 @@
 // Response shapes of the Bowler Hidden competition endpoints the website reads.
-// Only the fields the member-facing web screens use are typed here.
+// Only the fields the web screens use are typed here; organizer-only fields are optional.
 
 export type IndividualCompetition = {
     status: string;
@@ -11,13 +11,33 @@ export type IndividualCompetition = {
     groupAssignments: { participantId: string; memberId: string | null; name: string; effectiveGroup: string | null }[] | null;
     myPreview: { memberId: string | null; finalGroup: string | null } | null;
     publishedAt?: string;
+    /** Organizer only. */
+    participantPreview?: GroupingPreview[] | null;
+    missingGroupCount?: number;
+    groupAssignmentComplete?: boolean;
 };
+
+export type GroupingPreview = {
+    participantKind: "MEMBER" | "GUEST";
+    participantId: string;
+    name: string;
+    gameSampleCount: number;
+    recent50Average: number | null;
+    recent12Average: number | null;
+    autoGroupingScore: number | null;
+    autoGroup: string | null;
+    manualGroup: string | null;
+    effectiveGroup: string | null;
+};
+
+export const GROUPS = ["A", "B", "C", "D", "E"] as const;
 
 export type EventParticipant = { participantId: string; participantKind: string; memberId: string | null; guestId: string | null; name: string };
 
 export type EventRankingRow = {
     rank: number; participantId: string; memberId: string | null; name: string;
     actualScore: number; voteCount: number; shareScore: number; voteBonus: number; finalScore: number; seasonPoint: number;
+    selections?: { participantId: string; name: string; shareScore?: number }[];
 };
 
 export type EventCompetition = {
@@ -31,9 +51,13 @@ export type EventCompetition = {
     canVote?: boolean;
     serverNow?: string;
     participants?: EventParticipant[];
-    voting?: { submittedCount: number; pendingCount: number; mySelections: string[] };
+    voting?: { submittedCount: number; pendingCount: number; mySelections: string[]; submittedParticipantIds?: string[] };
+    /** Organizer only. */
+    scoreComplete?: boolean;
+    finalPreview?: EventRankingRow[] | null;
+    ballotDetails?: { voterParticipantId: string; voterName: string; proxy: boolean; choices: { participantId: string; name: string }[] }[] | null;
     reveal?: {
-        revealedCount: number; totalCount: number;
+        revealedCount: number; totalCount: number; nextName?: string | null;
         revealed?: { participantId: string; name: string; actualScore: number; voteCount: number; voterNames: string[] }[];
     };
     ranking?: EventRankingRow[];
@@ -52,8 +76,9 @@ export type TeamCompetition = {
     canManage: boolean;
     isCurrentCaptain: boolean;
     currentTurn: null | { pickNumber: number; roundNumber: number; competitionTeamId: string; captainMemberId: string; captainName: string };
+    laneSlots?: { id: string; laneNumber: number; position: number }[];
     teams: {
-        id: string; name: string; draftOrder: number; teamHandicap: number; captainMemberId: string; captainName: string;
+        id: string; name: string; draftOrder: number; lanePriority?: number | null; teamHandicap: number; captainMemberId: string; captainName: string;
         members: TeamCompetitionMember[];
     }[];
     remainingParticipants: TeamCompetitionMember[];
